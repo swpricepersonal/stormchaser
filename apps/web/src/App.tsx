@@ -7,6 +7,7 @@ import { startStationsSync } from './stations/stationsStore';
 import { startEventsSync } from './storms/eventsStore';
 import { applyUrl, syncUrl } from './time/urlState';
 import { Drawer } from './ui/Drawer';
+import { AppBanner } from './ui/AppBanner';
 import { HoverCard } from './ui/HoverCard';
 import { LeftRail } from './ui/LeftRail';
 import { Scrubber } from './ui/Scrubber';
@@ -32,6 +33,7 @@ export function App() {
       <Drawer />
       <Scrubber />
       <HoverCard />
+      <AppBanner />
     </div>
   );
 }

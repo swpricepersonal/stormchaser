@@ -1,0 +1,30 @@
+.app-banner {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 460px);
+  padding: 8px 10px 8px 14px;
+  font-size: 12.5px;
+}
+.ab-primary {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #06080b;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ab-close {
+  flex-shrink: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}

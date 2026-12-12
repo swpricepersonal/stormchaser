@@ -1,13 +1,14 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { bz2WasmPlugin } from './vite/bz2-wasm.ts';
+import { swPrecachePlugin } from './vite/sw-precache.ts';
 
 // Cesium's static assets are copied to public/cesium by scripts/copy-cesium.mjs.
 export default defineConfig(({ mode }) => ({
   define: {
     CESIUM_BASE_URL: JSON.stringify('/cesium'),
   },
-  plugins: [react(), bz2WasmPlugin()],
+  plugins: [react(), bz2WasmPlugin(), swPrecachePlugin()],
   worker: {
     format: 'es', // the NEXRAD decoder uses top-level await
     plugins: () => [bz2WasmPlugin()],
