@@ -1,0 +1,62 @@
+{
+  "KTLX": [
+    {
+      "key": "2013/05/20/KTLX/KTLX20130520_195941_V06.gz",
+      "time": "2013-05-20T19:59:41Z",
+      "bytes": 8506393,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KTLX/KTLX20130520_195941_V06.gz"
+    },
+    {
+      "key": "2013/05/20/KTLX/KTLX20130520_200356_V06.gz",
+      "time": "2013-05-20T20:03:56Z",
+      "bytes": 8793000,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KTLX/KTLX20130520_200356_V06.gz"
+    },
+    {
+      "key": "2013/05/20/KTLX/KTLX20130520_195527_V06.gz",
+      "time": "2013-05-20T19:55:27Z",
+      "bytes": 8308234,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KTLX/KTLX20130520_195527_V06.gz"
+    }
+  ],
+  "KFDR": [
+    {
+      "key": "2013/05/20/KFDR/KFDR20130520_195838_V06.gz",
+      "time": "2013-05-20T19:58:38Z",
+      "bytes": 7140061,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KFDR/KFDR20130520_195838_V06.gz"
+    },
+    {
+      "key": "2013/05/20/KFDR/KFDR20130520_200254_V06.gz",
+      "time": "2013-05-20T20:02:54Z",
+      "bytes": 7218853,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KFDR/KFDR20130520_200254_V06.gz"
+    },
+    {
+      "key": "2013/05/20/KFDR/KFDR20130520_195422_V06.gz",
+      "time": "2013-05-20T19:54:22Z",
+      "bytes": 7097979,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KFDR/KFDR20130520_195422_V06.gz"
+    }
+  ],
+  "KINX": [
+    {
+      "key": "2013/05/20/KINX/KINX20130520_200042_V06.gz",
+      "time": "2013-05-20T20:00:42Z",
+      "bytes": 7542261,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KINX/KINX20130520_200042_V06.gz"
+    },
+    {
+      "key": "2013/05/20/KINX/KINX20130520_195624_V06.gz",
+      "time": "2013-05-20T19:56:24Z",
+      "bytes": 7402922,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KINX/KINX20130520_195624_V06.gz"
+    },
+    {
+      "key": "2013/05/20/KINX/KINX20130520_200459_V06.gz",
+      "time": "2013-05-20T20:04:59Z",
+      "bytes": 7660850,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KINX/KINX20130520_200459_V06.gz"
+    }
+  ]
+}

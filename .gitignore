@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+playwright-report/
+test-results/
+apps/web/public/cesium/
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# Large raw radar/satellite downloads (fixtures are small, curated files)
+ingest/.cache/
+apps/web/public/wasm/
+dist-spikes/
+.out/

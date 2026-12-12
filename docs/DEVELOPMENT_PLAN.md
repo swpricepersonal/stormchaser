@@ -1,0 +1,394 @@
+# Stormchaser — Development Plan
+
+*Drafted 2026-12-12. Living document: update it as decisions change. Phase 0 status: see §11.*
+
+Stormchaser is a web app (responsive PWA) for following the biggest storms on Earth in real time. It gathers satellite, radar, warnings, surface observations, webcams, live streams, lightning and specialty data around each storm, and presents them on a 3D globe you can spin, tilt and zoom, with a "mission control" interface.
+
+---
+
+## 1. Decisions so far
+
+| Area | Decision |
+|---|---|
+| Platform | Web + mobile, as one responsive PWA codebase |
+| Storm types | Severe convective storms (**MVP**), then tropical cyclones (phase 6) |
+| Severe coverage | **US only** (NEXRAD / NWS / SPC) |
+| Audience | Weather enthusiasts: technical depth, real products, real units |
+| Project goal | Personal / portfolio. Polish matters more than scale |
+| Budget | **$0/month**: free tiers and open data only |
+| Accounts | None. Favorites and settings stay in `localStorage` |
+| Build mode | Mostly AI-assisted, so work is planned as discrete, testable tasks |
+| Core data layers | Satellite, radar, warnings & forecasts, surface stations |
+| Experience layers | Public webcams, live streams / chasers, lightning, recon & specialty |
+| Time model | Live, plus **full storm history** (replay a storm's whole life) |
+| Featuring | Automatic intensity ranking, plus curated picks by the owner |
+| Visual style | **Dark mission control** |
+| Storm panel | **Hybrid**: a right-hand drawer, plus pins on the globe at each source's real location |
+| Convective storm model | **Nested**: an Event (outbreak) contains tracked Cells |
+| Wow features | Animated cloud layer, 3D volumetric radar, animated wind field, cinematic fly-to and tour mode |
+| Mobile | Full feature parity, with heavy effects scaled down by device tier |
+
+### Timing note
+Today is mid-December, the quietest part of the US severe weather season. Two things follow:
+1. **Replay mode is built from day one.** Most development and testing runs against archived outbreaks. This also provides the "full storm history" feature.
+2. **Target: Phases 0–3 done by early March 2027**, so the live MVP is ready for the spring peak (April–June).
+
+---
+
+## 2. Architecture ($0 budget)
+
+```
+                       ┌──────────────────────────────────────────┐
+                       │  Public open data (no cost)              │
+                       │  NOAA on AWS: NEXRAD L2/L3, MRMS, GOES,  │
+                       │  HRRR/GFS · NASA GIBS · api.weather.gov  │
+                       │  SPC · IEM · NDBC · Windy · YouTube      │
+                       └───────┬─────────────────────┬────────────┘
+                               │ scheduled pulls     │ live, on-demand
+                ┌──────────────▼──────────┐          │
+                │ Ingest (Python)         │          │
+                │ GitHub Actions cron     │          │
+                │ every 5–10 min          │          │
+                │ - storm/cell tracking   │          │
+                │ - ranking               │          │
+                │ - history snapshots     │          │
+                │ - wind field tiles      │          │
+                │ - lightning (GLM)       │          │
+                └──────────────┬──────────┘          │
+                   writes JSON │ / PNG               │
+                ┌──────────────▼──────────┐   ┌──────▼──────────────────┐
+                │ Cloudflare R2 (10 GB)   │   │ Cloudflare Worker       │
+                │ + D1 (SQLite, 5 GB)     │◄──┤ - thin API over R2/D1   │
+                │ storms, tracks, history │   │ - CORS proxy + caching  │
+                └─────────────────────────┘   │ - hides API keys        │
+                                              └──────┬──────────────────┘
+                                                     │
+                                  ┌──────────────────▼─────────────────┐
+                                  │ Web app: Cloudflare Pages (PWA)    │
+                                  │ Vite + React + TS + CesiumJS       │
+                                  │ Web Workers: radar decode, particles│
+                                  └────────────────────────────────────┘
+```
+
+### Key choices and why
+
+| Choice | Why |
+|---|---|
+| **CesiumJS** for the globe | True 3D globe with terrain, time-dynamic data (its clock and timeline match our scrubber), WMTS imagery (GIBS), and custom primitives for volumetric radar. deck.gl/MapLibre is lighter but weaker for real 3D volumes and time. |
+| **React + TypeScript + Vite**, **Zustand** for state, **TanStack Query** for data fetching | Mainstream and well supported, which suits AI-assisted development. |
+| **uPlot** for charts | Very fast and tiny. Good for many station time series at once. |
+| **Python for ingestion** | MetPy, Py-ART/xradar, xarray and numpy are the right tools for radar, GRIB and netCDF. Nothing comparable exists in JavaScript. |
+| **GitHub Actions cron** as the ingest runner | Free compute. A **public repo** gets unlimited minutes; a private repo is capped at 2,000 min/month, which forces a ~15–20 min cadence. Cron can drift 5–15 min, which is acceptable for history and tracking. Truly live layers are fetched directly by the client. |
+| **Cloudflare Pages + Workers + R2 + D1** | Generous free tiers, and **R2 has zero egress fees**, so serving imagery tiles and JSON costs nothing. |
+| **History stores metadata, not imagery** | Snapshots hold tracks, warnings, reports, station series and ranking. Imagery for replay is *referenced* from public archives that already keep it: GIBS time dimension, IEM radar archive tiles, NEXRAD/GOES on AWS. This keeps storage within the 10 GB free tier. |
+| **Shared JSON Schema** (`packages/schema`) | One definition generates both TS types and Pydantic models, so ingest and the front end cannot drift apart. |
+
+### Design principle: everything is time-parameterized
+Every ingest job and every client data fetch takes a `valid_time`. "Live" is simply `valid_time = now`. Replay, history and offline testing against archived outbreaks then come at no extra cost.
+
+### Repo layout
+
+```
+stormchaser/
+  apps/web/             Vite + React + TS + Cesium PWA
+    src/globe/          Cesium viewer, layers, pins, camera/tour
+    src/panels/         drawer, storm list, monitor wall
+    src/layers/         one module per data layer (registry pattern)
+    src/workers/        Web Workers (NEXRAD decode, wind particles)
+    src/time/           global clock, scrubber, live/replay state
+  workers/api/          Cloudflare Worker (API + proxy)
+  ingest/               Python (uv), one job per source + tracker + ranker
+    tests/fixtures/     recorded raw data from archived cases
+  packages/schema/      JSON Schema → TS types + Pydantic models
+  data/featured.json    curated picks (edit → commit → Actions publishes)
+  .github/workflows/    ingest cron, deploy, tests
+  docs/
+```
+
+---
+
+## 3. Data sources
+
+All free. ⚠ marks sources whose terms, CORS or limits need checking during the Phase 0 spikes.
+
+### 3.1 Core layers (US severe MVP)
+
+| Layer | Source | Use |
+|---|---|---|
+| **Radar, 2D** | IEM NEXRAD composite tile service (archive back to the 1990s) | Base reflectivity mosaic on the globe, live and replay |
+| **Radar, single site** | NEXRAD Level III on AWS (`unidata-nexrad-level3`, CORS ok) | Per-site reflectivity/velocity, **storm tracking products** (NST storm track, NHI hail, NMD mesocyclone, NTV TVS) |
+| **Radar, 3D volume** | NEXRAD Level II on AWS (`unidata-nexrad-level2` archive; the old `noaa-nexrad-level2` now returns 403) and `unidata-nexrad-level2-chunks` (real-time) | Full volume scans for 3D volumetric radar, decoded in a Web Worker |
+| **Radar, derived** | MRMS on AWS (`noaa-mrms-pds`) | Composite reflectivity, MESH (hail), rotation tracks (AzShear), echo tops. Feeds the cell tracker and ranking |
+| **Satellite** | NASA GIBS WMTS (GOES-East/West, ~10-min cadence, time dimension). ⚠ **~90-day retention only** | Globe-draped satellite layer: GeoColor/visible, clean IR, water vapor. Older replay renders from GOES ABI on AWS (see `docs/data-access.md`) |
+| **Satellite, high-res** | GOES on AWS (`noaa-goes19` / `noaa-goes18`), meso sectors at 1-min | Close-up loops of storm tops in the drawer. Rendered by ingest for featured events only |
+| **Warnings** | `api.weather.gov/alerts` (GeoJSON, CORS) | Live warning and watch polygons, tornado/severe/flash flood, PDS and emergency tags |
+| **Warnings, history** | IEM warnings archive (VTEC) | Warning polygons for replay |
+| **Outlooks & reports** | SPC: convective outlooks (GeoJSON), mesoscale discussions, watches, storm reports (CSV) | Outlook shading, MD polygons, tornado/hail/wind report icons |
+| **Stations** | `api.weather.gov` observations, IEM ASOS (incl. 1-min), NDBC buoys | Wind, gust, pressure, temp/dewpoint, precip. Pins and charts |
+| **Stations, mesonet** | ⚠ Synoptic Data open tier / state mesonets (license varies) | Denser networks. Optional, phase 3+ |
+
+### 3.2 Experience layers
+
+| Layer | Source | Notes |
+|---|---|---|
+| **Webcams** | Windy Webcams API v3 (free tier) ⚠ | Free tier: low-res images, URLs expire (~10 min), attribution required. Proxy and refresh through the Worker. |
+| **Webcams, extra** | State DOT 511 traffic cams (many open), HPWREN | Per-state adapters. Add the states in Tornado Alley/Dixie Alley first. |
+| **Live streams** | YouTube Data API v3 ⚠ quota: 10k units/day, `search` costs 100 | Ingest keeps a **curated list of chaser channels** and checks live status cheaply (RSS feed plus `videos.list` at 1 unit), with a few keyword searches per active event. Embedded via the YouTube iframe player. |
+| **Chaser positions** | ⚠ Spotter Network (membership/API terms) | Stretch goal. Only if the terms allow it. |
+| **Lightning** | GOES GLM L2 (AWS) → ingest → GeoJSON flashes and flash-rate time series | Primary source, fully open. ⚠ Blitzortung/LightningMaps restrict reuse, so leave them out unless permission is granted. |
+| **Specialty (severe)** | MRMS rotation tracks and MESH swaths, SPC mesoanalysis images, RAOB soundings (IEM), HRRR fields | Enthusiast "expert" tab: tracks, swaths, a skew-T of the nearest sounding |
+| **Wind field** | HRRR (AWS `noaa-hrrr-bdp-pds`, hourly, 3 km) for CONUS; GFS (NOMADS) for global | Ingest writes u/v as PNG-encoded textures to R2 for the particle shader |
+| **Recon & tropical** (phase 6) | NHC `CurrentStorms.json`, GIS cones/tracks, ATCF a/b-decks (ensemble spaghetti), NHC recon HDOBs/dropsondes, JTWC, IBTrACS | Tropical phase |
+
+### Attribution
+Every layer has an attribution string in the layer registry, shown in an "ⓘ Sources" footer and on each card. Windy, YouTube and NASA GIBS all require this.
+
+---
+
+## 4. Storm model
+
+### 4.1 Entities (in `packages/schema`)
+
+```
+Event                      e.g. "Central Plains outbreak — 2027-04-27"
+  id, kind: "convective" | "tropical"
+  name, status: active | decaying | ended
+  start, end?, bbox, centroid_track[]
+  score, score_breakdown{}, featured: bool, curator_note?
+  cells: Cell[]            (convective only)
+  warnings[], reports[], sources[]
+
+Cell                       one radar-tracked storm
+  id, event_id, parent_radar_ids[]
+  track[]: { t, lat, lon, motion_dir, motion_kt,
+             max_dbz, echo_top_kft, mesh_in, azshear, rotation_flag,
+             tvs_flag, lightning_rate }
+  status, score
+
+Source                     anything you can look at
+  id, type: webcam | stream | station | radar_site | sat_sector | sounding
+  lat, lon, distance_km, bearing, title, url/embed, attribution
+  live: bool, last_update
+
+Snapshot                   history record, one per ingest run per active event
+  event_id, valid_time, compact state (cells, warnings, top stations)
+```
+
+### 4.2 Cell tracking (US severe)
+1. **MVP:** merge **NEXRAD Level III NST storm-track products** across radars. NST cell IDs are per radar ("A3"), so ingest stitches them into global cells by matching position and motion between overlapping radars. Hail (NHI), mesocyclone (NMD) and TVS flags are added to each cell.
+2. **Upgrade (phase 4+):** our own tracker on MRMS composite reflectivity: threshold → connected components → centroid matching between frames (SCIT/TITAN-style). It runs on our ingest cadence and gives consistent cross-radar IDs.
+
+### 4.3 Event clustering
+Cells, warnings and reports are grouped into an Event by a space-time window (DBSCAN-style clustering on position and time, e.g. 300 km / 3 h). The event is named automatically from the region (state or Plains/Midwest/Southeast) and date. The owner can override the name in `featured.json`.
+
+### 4.4 Ranking ("biggest storms")
+Each component is normalized to 0–1, then weighted. The breakdown is shown in the drawer, because enthusiasts will want to see it.
+
+| Component (convective) | Signal |
+|---|---|
+| Warning severity | Tornado emergency > PDS tornado > tornado (observed) > tornado (radar indicated) > destructive severe > severe |
+| Rotation | Max MRMS AzShear, TVS / mesocyclone count |
+| Hail | Max MESH |
+| Reports | SPC tornado/hail/wind reports, weighted by type |
+| Lightning | GLM flash rate (with jump detection) |
+| Breadth | Number of active cells and warnings |
+
+Tropical scoring (phase 6): Vmax, minimum pressure, ACE to date, wind-radii size, and landfall threat.
+
+**Curated picks:** `data/featured.json` holds `{event_id, pin: true, note, rename}`. You edit it on GitHub (or in a Claude session) and commit, and the next ingest run publishes it. No admin UI or accounts needed.
+
+---
+
+## 5. User interface
+
+### 5.1 Visual language: dark mission control
+- **Palette:** background `#06080B`; panels are translucent `rgba(14,18,24,0.72)` with backdrop blur and 1 px hairline borders `#1E2A36`; primary accent **cyan `#3DE0FF`**; secondary accent amber `#FFB020`.
+- **Hazard colors follow NWS conventions**, so they read instantly: tornado red, severe thunderstorm orange/yellow, flash flood green, PDS/emergency magenta. Radar uses standard NWS dBZ ramps, with an optional alternate palette.
+- **Type:** Inter (UI) plus JetBrains Mono (all numbers, readouts, timestamps, UTC clock).
+- **Motion:** quick 150–250 ms panel transitions, a pulsing ring on LIVE items, and a radar-sweep shimmer on loading states. Respect `prefers-reduced-motion`.
+- **Units:** kt / mph / km/h, mb / inHg, °F / °C, chosen in settings and stored in localStorage. The enthusiast default is kt / mb / °F.
+
+### 5.2 Layout (desktop)
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ STORMCHASER   ● LIVE  21:47:03Z   [search storms/places]   ⚙  ⓘ         │ top bar
+├────────┬───────────────────────────────────────────────┬─────────────────┤
+│ TOP    │                                               │ CENTRAL PLAINS  │
+│ STORMS │      (cam)          (stn 58kt)                │ OUTBREAK  ★     │
+│ ▲ 0.94 │           ⟋ cell A7 ▸ 45kt                    │ score 0.94 ▾    │
+│ Plains │    (live)    ◉◉◉  TOR                         │─────────────────│
+│ ~~~~~~ │           ◉◉◉◉◉                               │ ▸ Overview      │
+│ ▲ 0.71 │    (cam)        (stn)     (cam)               │ ▸ Cells (12)    │
+│ Dixie  │                                               │ ▸ Radar         │
+│ ~~~~~~ │                  GLOBE                        │ ▸ Satellite     │
+│────────│                                               │ ▸ Sources (34)  │
+│ LAYERS │                                               │ ▸ Alerts (9)    │
+│ ☑ Sat  │                                               │ ▸ Expert        │
+│ ☑ Radar│                                               │                 │
+│ ☐ Wind │  ◀ ▶ ⏸  ├──▲──▲───▲▲────────────●┤ 1x 4x LIVE │ [Monitor Wall ⊞]│
+└────────┴───────────────────────────────────────────────┴─────────────────┘
+          time scrubber with event markers (▲ = tornado warnings / reports)
+```
+
+- **Left rail:** a "Top storms now" list (score, a sparkline of score over time, ★ featured), then layer toggles with opacity sliders. It can collapse.
+- **Globe:** the hero. Event outlines, cells (motion arrow, ID, intensity ring that pulses for rotation or TVS), warnings, reports, and **source pins**:
+  - 📷 webcam (thumbnail on hover) · 🔴 LIVE stream (pulsing) · station glyph (wind barb plus value) · 🎈 sounding · radar site.
+  - **Hover → preview card. Click → the drawer jumps to that source.**
+  - Pins cluster when zoomed out, and pins out of range fade.
+- **Right drawer** (collapsible sections, not tabs, so you can see several at once):
+  - **Overview:** score breakdown, key stats (max gust, MESH, reports, active warnings), auto summary, curator note.
+  - **Cells:** sortable table. Click a cell to fly to it, follow it, and see its track history chart.
+  - **Radar:** site picker (nearest first), product (REF/VEL/SRV), tilt, 2D/3D toggle.
+  - **Satellite:** band picker, meso-sector loop.
+  - **Sources:** cams / streams / stations, sorted by distance from the selected cell, with filter chips.
+  - **Alerts:** warning text, tags, polygons (hover highlights them on the globe).
+  - **Expert:** rotation tracks, MESH swaths, nearest sounding skew-T, mesoanalysis.
+- **Time scrubber:** spans the event's whole life in replay, or the last 6 h when live. Markers show warnings and reports. Play speeds 1x/4x/16x. A **LIVE** button snaps back to now. One global clock drives every layer.
+- **Monitor Wall ⊞:** a full-screen grid (2×2 or 3×3) where you pin any mix of cams, streams, radar, satellite loop, station charts and a mini globe. The "experience and monitor" mode. The layout is saved in localStorage.
+- **Keyboard:** `space` play/pause, `←/→` step, `L` live, `F` follow cell, `T` tour mode, `M` monitor wall, `1–9` toggle layers, `/` search.
+
+### 5.3 Mobile (full parity, adaptive)
+- The drawer becomes a **bottom sheet** with three snap points (peek / half / full). The left rail becomes a top-left "Storms" button that opens a sheet.
+- The scrubber sits above the sheet. One-finger rotate, two-finger tilt and zoom. Long-press a pin to preview, tap to open.
+- The Monitor Wall becomes a swipeable stack, 1–2 tiles visible at a time.
+- **Performance tiers:** detected at startup (GPU renderer, device memory, a quick benchmark frame), with a manual override in settings:
+  - *High:* 3D radar, 64k wind particles, terrain, full animation.
+  - *Medium:* 3D radar on demand, 16k particles.
+  - *Low:* 2D radar only, 4k particles or static streamlines, no terrain.
+
+### 5.4 Signature "wow" features
+1. **Animated cloud layer:** GIBS GOES frames preloaded into a Cesium time-dynamic imagery layer and cross-faded, so storms visibly bubble and spread. Day/night terminator, plus IR at night.
+2. **3D volumetric radar:** Level II volume decoded in a Web Worker, then rendered as instanced voxels / point sprites. Upgrade path: a ray-marched 3D texture via a Cesium custom primitive. You can tilt to see the hook echo, the BWER and the anvil, and slice by altitude or reflectivity threshold.
+3. **Animated wind field:** GPU particle system (WebGL2, ping-pong textures) advected by HRRR u/v at selectable levels (10 m, 850 mb, 500 mb, 250 mb). Shown on the globe as glowing trails.
+4. **Cinematic fly-to and Tour mode:** eased camera arcs to an event, then to a cell. Tour mode (`T`) cycles through the top-ranked events every N seconds, showing each from a dramatic tilted angle with a lower-third caption. Doubles as an idle screensaver.
+
+---
+
+## 6. Phased roadmap
+
+Each task is sized for one focused AI-assisted session and ends in something testable. **Acceptance** = what has to be shown to call it done.
+
+### Phase 0 — Foundations and spikes (week 1)
+| # | Task | Acceptance |
+|---|---|---|
+| 0.1 | Monorepo scaffold (npm workspaces, Vite/React/TS, ESLint/Prettier, Vitest, Playwright; `ingest/` with uv, ruff, pytest) | `pnpm dev` shows a blank app; CI runs lint and tests |
+| 0.2 | Cesium globe with dark theme, GIBS base imagery, terrain, no default Cesium widgets | Smooth globe at 60 fps on desktop |
+| 0.3 | Deploy pipeline to Cloudflare Pages, Worker skeleton, R2 bucket and D1 database | Public preview URL; Worker `/health` responds |
+| 0.4 | **Spike: CORS/access matrix.** Test every source in §3 from a browser and from the Worker | `docs/data-access.md` table: direct / proxy / ingest-only for each source |
+| 0.5 | **Spike: NEXRAD Level II decode in the browser** (Web Worker) | One volume of a known case decoded; time and memory measured |
+| 0.6 | **Spike: GitHub Actions → R2 ingest** (hello-world job writing JSON on a cron) | Cron runs; observed drift measured; repo visibility decision made |
+| 0.7 | Pick 3–4 **archived test cases** and record fixtures (e.g. 2011-04-27 Southeast, 2013-05-20 Moore, a 2024 or 2025 Plains event, a derecho) | Fixtures in `ingest/tests/fixtures/`; case catalog in docs |
+
+### Phase 1 — Globe and live 2D layers (weeks 2–3)
+| # | Task | Acceptance |
+|---|---|---|
+| 1.1 | **Layer registry** (id, kind, time support, attribution, z-order, tier requirements) plus layer toggle UI | Layers added by config; toggles and opacity work |
+| 1.2 | **Global clock and time scrubber** (live/replay, play speeds, LIVE snap) | All layers follow the clock; URL holds the time (`?t=`) |
+| 1.3 | GIBS GOES satellite layer (time-aware, band picker) | Scrubbing updates imagery |
+| 1.4 | IEM NEXRAD mosaic layer (time-aware) | Matches IEM imagery for a test timestamp |
+| 1.5 | NWS alerts polygons (live) + IEM warnings (replay), hazard color styling | Polygons correct for a test case; hover shows details |
+| 1.6 | SPC outlooks, MDs, watches, storm reports | Report icons appear at the correct times when scrubbing |
+| 1.7 | Mission control UI shell: top bar, left rail, empty drawer, design tokens | Matches §5 layout on desktop and mobile breakpoints |
+
+### Phase 2 — Storm model, ingest and history (weeks 4–6)
+| # | Task | Acceptance |
+|---|---|---|
+| 2.1 | `packages/schema` with codegen to TS and Pydantic | Both sides compile against the same schema |
+| 2.2 | Ingest: NWS warnings, SPC reports, Level III NST/NHI/NMD/NTV parse | pytest against fixtures passes |
+| 2.3 | Cell stitching across radars plus event clustering | Test case yields sensible events and cells (checked manually against known storms) |
+| 2.4 | Ranking with score breakdown, plus `featured.json` merge | Rank order is plausible for test cases |
+| 2.5 | Snapshots → D1/R2, retention policy, Worker API (`/events`, `/events/:id`, `/events/:id/snapshots?t=`) | Replay of a full test case served from the API |
+| 2.6 | Front end: storm list, event/cell rendering on the globe, cell motion vectors, follow-cell | Live and replay both work end to end |
+| 2.7 | **Replay mode for the archived case catalog** ("Case library" menu) | Any catalog case plays start to finish |
+
+### Phase 3 — Storm panel and sources (weeks 7–10) → **MVP**
+| # | Task | Acceptance |
+|---|---|---|
+| 3.1 | Drawer sections (Overview, Cells, Alerts) | Data matches the API |
+| 3.2 | Stations: NWS/IEM ASOS + NDBC, pins with wind barbs, uPlot charts | Charts for the nearest 10 stations; replay shows past values |
+| 3.3 | Webcams: Windy via Worker proxy + 2–3 state DOT adapters, hover previews | Cams near a live event show and refresh |
+| 3.4 | Live streams: curated chaser channel list + live check in ingest, embedded player | A known live stream appears on a test day; quota use logged |
+| 3.5 | Lightning: GOES GLM ingest → flashes layer + flash-rate chart per cell | Flash rate shows up in the cell chart |
+| 3.6 | Source pins: clustering, hover cards, click → drawer, distance/bearing from the selected cell | Smooth with 200+ pins |
+| 3.7 | Monitor Wall (grid, pin from anywhere, saved layout) | 3×3 wall with mixed sources stays usable |
+| 3.8 | PWA basics: manifest, app shell caching, install prompt | Installable on Android and iOS |
+
+**MVP milestone (target: early March 2027):** live US severe weather on a globe, with ranked events and cells, warnings, reports, satellite, 2D radar, stations, cams, streams, lightning, a monitor wall, and replay of any event's history.
+
+### Phase 4 — Wow (weeks 11–14)
+| # | Task | Acceptance |
+|---|---|---|
+| 4.1 | Animated cloud layer (preloading, cross-fade, day/night) | Smooth loop at 30+ fps on desktop |
+| 4.2 | HRRR/GFS wind ingest → u/v textures in R2 | Textures published hourly |
+| 4.3 | GPU wind particle layer, level picker | 64k particles at 60 fps (high tier) |
+| 4.4 | 3D volumetric radar v1 (point-sprite voxels, threshold and altitude slicing) | A hook echo is recognizable in a test case |
+| 4.5 | Cinematic fly-to + Tour mode + lower-third captions | Tour cycles the top 5 events |
+| 4.6 | Expert tab: MRMS rotation tracks, MESH swaths, sounding skew-T | Visible for test cases |
+| 4.7 | Own MRMS cell tracker (replaces or augments NST stitching) | Cell IDs consistent across radars |
+
+### Phase 5 — Mobile and polish (weeks 15–16)
+Performance tiers and auto-detect, bottom sheet gestures, touch tuning on the globe, accessibility pass (keyboard navigation, contrast, reduced motion, screen-reader labels for panels), error and empty states ("no active storms" leads into the case library), Lighthouse budget.
+
+### Phase 6 — Tropical cyclones (summer 2027, before peak season)
+NHC/JTWC ingest, cones and forecast tracks, ATCF spaghetti, recon passes and dropsondes, IBTrACS history, tropical scoring, global satellite emphasis (Himawari and Meteosat via GIBS), tropical-specific drawer sections. The event model gains `kind: "tropical"` with no cells (or rainband features later).
+
+### Later / parking lot
+Global severe weather best-effort (GLM plus overshooting tops), European severe weather, alerts or push notifications (deliberately left out for now), shareable deep links with camera state (cheap, and could come earlier), chaser positions, 3D radar v2 (ray-marched), AI-generated event summaries.
+
+---
+
+## 7. Testing strategy
+- **Ingest:** pytest against recorded fixtures for every parser, tracker and ranker. Golden-file outputs for test cases.
+- **Front end:** Vitest for stores, time logic and layer registry. **Playwright visual snapshots** of key screens in replay mode at fixed timestamps (deterministic, because replay is time-parameterized).
+- **Performance:** an FPS and memory harness page per tier. Track bundle size (Cesium is large, so lazy-load heavy layers).
+- **Data health:** ingest writes `status.json` (last success per source). The UI shows a small source-health indicator, and stale layers are greyed out with a "last updated" time.
+
+## 8. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| GitHub Actions cron drift or missed runs | Truly live layers come straight from the client; ingest is for tracking and history. Idempotent jobs that catch up from `last_valid_time`. |
+| Private repo minutes cap | Make the repo public (recommended), or run ingest every 15–20 min. |
+| Source CORS blocks | Phase 0 access matrix; Worker proxy with edge caching. |
+| Windy/YouTube free-tier limits or terms change | Isolate each source behind an adapter; degrade gracefully (hide the layer, show a notice). |
+| R2 10 GB / D1 5 GB limits | Store metadata, not imagery; compact snapshots (delta-encode, gzip); retention policy (e.g. full detail 90 days, then downsampled). |
+| Level II decode too heavy on mobile | Tier gating; downsample in the worker; 3D radar on demand only. |
+| Off-season, nothing live to test | Case library and replay mode from day one. |
+| Cesium bundle size / mobile load time | Code-split, lazy-load layers, cache Cesium assets via the service worker. |
+| Licensing on community data (Blitzortung, mesonets, Spotter Network) | Leave them out unless terms explicitly allow; prefer NOAA/NASA open data. |
+
+## 9. Open questions (no blockers — defaults in brackets)
+1. Public or private GitHub repo? [public, for unlimited Actions minutes]
+2. Domain name, or the `*.pages.dev` subdomain? [pages.dev for now]
+3. Which state DOT camera networks first? [OK, KS, TX, NE, AL, MS]
+4. Seed list of chaser YouTube channels for live streams? [ingest starts with a small, owner-editable `data/chasers.json`]
+5. History retention window? [full detail 90 days, downsampled forever, within free limits]
+6. Cesium ion free (community) token for terrain, or fully ion-free? [ion community token; personal use is allowed]
+
+---
+
+## 10. Next step
+Start **Phase 0**, tasks 0.1 → 0.7. The spikes (0.4–0.6) come first after scaffolding, because their results may change the data-access and ingest details above. Update this document with what they find.
+
+---
+
+## 11. Phase 0 status (2026-12-12)
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 0.1 | Monorepo scaffold | ✅ Done | npm workspaces (pnpm not installed; corepack needs admin). TypeScript 7 for typechecking, TS 6 under typescript-eslint. Python via uv on system Python 3.14. CI in `.github/workflows/ci.yml`. |
+| 0.2 | Dark Cesium globe + GIBS | ✅ Done | GOES-East/West GeoColor and IR, split at 106°W with `cutoutRectangle` (`rectangle` gave white tiles). City lights on the night side. Terrain only with `VITE_CESIUM_ION_TOKEN`. North cap above ~85° is empty (Web Mercator); switch the base layer to EPSG:4326 in Phase 1. |
+| 0.3 | Deploy pipeline, Worker, R2, D1 | 🟡 Code done, not deployed | Worker `/health`, `/status`, `/data/*`, allowlisted `/proxy` with edge cache, all working under `wrangler dev`. `deploy.yml` is ready. **Needs you:** Cloudflare account, `wrangler login`, R2 bucket + D1 database, API token secrets. |
+| 0.4 | Data access matrix | ✅ Done | `docs/data-access.md`. Almost everything is direct-CORS. Proxy needed only for NDBC, NHC and keyed APIs. **Findings:** NEXRAD archive bucket moved; GIBS keeps GOES for ~90 days only. |
+| 0.5 | NEXRAD Level II in-browser decode | ✅ Done | `docs/spikes/0.5-nexrad-decode.md`. 0.6–2.5 s per volume in a worker (production build); 0.3–0.8 M points ≥ 20 dBZ for strong storms. 3D radar stays client-side. |
+| 0.6 | GitHub Actions → R2 ingest | 🟡 Code done, drift not measured | `ingest/` + `.github/workflows/ingest.yml` (10-min cron). Writes `status.json` and a cron-drift log (`ops/cron-drift.json`). Runs locally (writes to `ingest/.out/`) for live and archive times. **Needs you:** GitHub repo (public recommended) + R2 secrets; then read the drift log after ~1 day. |
+| 0.7 | Archived test cases + fixtures | ✅ Done | `data/cases.json` (5 cases, peak times checked against IEM reports) and `ingest/tests/fixtures/cases/` (440 KB: warnings at peak, storm reports, Level II manifests). Radar volumes download on demand, never committed. |
+
+### Decisions taken during Phase 0
+- **Satellite replay:** GIBS for < 90 days; ingest saves GIBS frames to R2 for featured events before they expire;
+  GOES ABI on AWS for older cases (2017+); pre-2017 cases are radar-only.
+- **Radar decode:** client-side in a Web Worker with `nexrad-level-2-data` (see the spike notes for the two Vite/worker
+  gotchas and their fixes).
+- **Judge performance only on production builds.** The dev server was ~10× slower for radar decoding.
+

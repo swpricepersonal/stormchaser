@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local `wrangler dev`. Never commit .dev.vars.
+WINDY_API_KEY=
+YOUTUBE_API_KEY=
+# Optional contact appended to the User-Agent sent to api.weather.gov (NWS asks for one).
+NWS_USER_AGENT_CONTACT=

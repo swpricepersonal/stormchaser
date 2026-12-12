@@ -1,0 +1,24 @@
+{
+  // Stormchaser API Worker. `npm run dev -w workers/api` runs it locally with simulated R2/D1.
+  // Before the first deploy: `npx wrangler login`, then create the resources:
+  //   npx wrangler r2 bucket create stormchaser-data
+  //   npx wrangler d1 create stormchaser   (paste the returned id below)
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "stormchaser-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "r2_buckets": [{ "binding": "DATA", "bucket_name": "stormchaser-data" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "stormchaser",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:5173,https://stormchaser.pages.dev",
+  },
+  // Secrets (set with `npx wrangler secret put NAME`, or .dev.vars locally):
+  //   WINDY_API_KEY, YOUTUBE_API_KEY, NWS_USER_AGENT_CONTACT (optional)
+}

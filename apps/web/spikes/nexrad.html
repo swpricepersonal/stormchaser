@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Spike 0.5 · NEXRAD Level II in-browser decode</title>
+    <style>
+      body {
+        background: #06080b;
+        color: #d7e3ee;
+        font:
+          13px/1.4 'JetBrains Mono',
+          monospace;
+        padding: 16px;
+        margin: 0;
+      }
+      .row {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      canvas {
+        background: #0a1018;
+        border: 1px solid #1e2a36;
+        border-radius: 8px;
+        max-width: 100%;
+      }
+      pre {
+        background: #0e1218;
+        border: 1px solid #1e2a36;
+        border-radius: 8px;
+        padding: 10px;
+        min-width: 320px;
+        white-space: pre-wrap;
+      }
+      button,
+      select {
+        background: #0e1218;
+        color: #d7e3ee;
+        border: 1px solid #1e2a36;
+        border-radius: 6px;
+        padding: 4px 8px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>NEXRAD Level II decode (Web Worker)</h1>
+    <p>
+      <select id="case"></select>
+      <button id="go">Decode</button>
+      <span id="status"></span>
+    </p>
+    <div class="row">
+      <div>
+        <div>Lowest tilt reflectivity (PPI, ±120 km)</div>
+        <canvas id="ppi" width="600" height="600"></canvas>
+      </div>
+      <div>
+        <div>Point cloud side view (west→east vs height, 0–18 km)</div>
+        <canvas id="side" width="600" height="300"></canvas>
+        <pre id="out">…</pre>
+      </div>
+    </div>
+    <script type="module" src="./nexrad-spike.ts"></script>
+  </body>
+</html>

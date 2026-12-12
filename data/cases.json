@@ -1,0 +1,70 @@
+{
+  "$comment": "Archived test-case library (spike 0.7). Peak times checked against IEM local storm reports. Used for replay mode, ingest fixtures and Playwright visual snapshots. satellite = what imagery exists for replay (GIBS keeps ~90 days only; GOES-R ABI on AWS since 2017).",
+  "cases": [
+    {
+      "id": "2011-04-27-super-outbreak-al",
+      "name": "27 April 2011 Super Outbreak: Alabama",
+      "kind": "convective",
+      "start": "2011-04-27T18:00:00Z",
+      "end": "2011-04-28T03:00:00Z",
+      "peak": "2011-04-27T22:10:00Z",
+      "states": ["AL"],
+      "radars": ["KBMX", "KHTX", "KGWX"],
+      "bbox": [-89.0, 32.0, -85.0, 35.2],
+      "satellite": "none (pre-GOES-R)",
+      "why": "Extreme multi-cell outbreak: many simultaneous long-track supercells. Stress-tests cell stitching, event clustering and ranking."
+    },
+    {
+      "id": "2013-05-20-moore-ok",
+      "name": "20 May 2013 Moore, Oklahoma EF5",
+      "kind": "convective",
+      "start": "2013-05-20T18:00:00Z",
+      "end": "2013-05-20T23:00:00Z",
+      "peak": "2013-05-20T20:00:00Z",
+      "states": ["OK"],
+      "radars": ["KTLX", "KFDR", "KINX"],
+      "bbox": [-98.6, 34.6, -96.4, 36.2],
+      "satellite": "none (pre-GOES-R)",
+      "why": "Single dominant supercell passing close to KTLX. Classic hook echo for the 3D radar and follow-cell; the Level II decode benchmark."
+    },
+    {
+      "id": "2020-08-10-iowa-derecho",
+      "name": "10 August 2020 Midwest derecho",
+      "kind": "convective",
+      "start": "2020-08-10T14:00:00Z",
+      "end": "2020-08-10T23:00:00Z",
+      "peak": "2020-08-10T17:30:00Z",
+      "states": ["NE", "IA", "IL", "IN"],
+      "radars": ["KDMX", "KDVN", "KLOT"],
+      "bbox": [-97.5, 39.5, -85.5, 43.8],
+      "satellite": "GOES-16 ABI on AWS (noaa-goes16)",
+      "why": "Linear wind event (126+ mph gusts near Cedar Rapids), not supercells. Tests events with few tornado warnings, station gust charts and a fast-moving system."
+    },
+    {
+      "id": "2021-12-10-mayfield-ky",
+      "name": "10–11 December 2021 Quad-State tornado (Mayfield, KY)",
+      "kind": "convective",
+      "start": "2021-12-10T23:00:00Z",
+      "end": "2021-12-11T07:00:00Z",
+      "peak": "2021-12-11T03:30:00Z",
+      "states": ["AR", "MO", "TN", "KY"],
+      "radars": ["KPAH", "KNQA", "KHPX", "KLZK"],
+      "bbox": [-92.0, 35.0, -85.5, 38.5],
+      "satellite": "GOES-16 ABI on AWS (noaa-goes16)",
+      "why": "Night-time, cold-season, very long-track cell crossing many radars. Tests cross-radar stitching, night IR satellite and the December demo."
+    },
+    {
+      "id": "2024-05-06-oklahoma",
+      "name": "6–7 May 2024 Oklahoma outbreak (Barnsdall EF4)",
+      "kind": "convective",
+      "start": "2024-05-06T22:00:00Z",
+      "end": "2024-05-07T06:00:00Z",
+      "peak": "2024-05-07T03:00:00Z",
+      "states": ["OK", "KS"],
+      "radars": ["KINX", "KICT", "KVNX", "KTLX"],
+      "bbox": [-99.5, 35.0, -95.0, 38.0],
+      "satellite": "GOES-16 ABI on AWS (noaa-goes16)",
+      "why": "Modern dual-pol, modern file format, many warnings and reports. The closest analogue to a live spring day."
+    }
+  ]
+}

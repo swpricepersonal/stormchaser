@@ -1,0 +1,9 @@
+.globe {
+  position: absolute;
+  inset: 0;
+}
+.globe .cesium-widget,
+.globe .cesium-widget canvas {
+  width: 100%;
+  height: 100%;
+}

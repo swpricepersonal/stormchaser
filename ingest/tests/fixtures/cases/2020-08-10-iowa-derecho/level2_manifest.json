@@ -1,0 +1,62 @@
+{
+  "KDMX": [
+    {
+      "key": "2020/08/10/KDMX/KDMX20200810_173113_V06",
+      "time": "2020-08-10T17:31:13Z",
+      "bytes": 19698918,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KDMX/KDMX20200810_173113_V06"
+    },
+    {
+      "key": "2020/08/10/KDMX/KDMX20200810_172431_V06",
+      "time": "2020-08-10T17:24:31Z",
+      "bytes": 19871343,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KDMX/KDMX20200810_172431_V06"
+    },
+    {
+      "key": "2020/08/10/KDMX/KDMX20200810_173744_V06",
+      "time": "2020-08-10T17:37:44Z",
+      "bytes": 19894114,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KDMX/KDMX20200810_173744_V06"
+    }
+  ],
+  "KDVN": [
+    {
+      "key": "2020/08/10/KDVN/KDVN20200810_173032_V06",
+      "time": "2020-08-10T17:30:32Z",
+      "bytes": 14484549,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KDVN/KDVN20200810_173032_V06"
+    },
+    {
+      "key": "2020/08/10/KDVN/KDVN20200810_172407_V06",
+      "time": "2020-08-10T17:24:07Z",
+      "bytes": 14014622,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KDVN/KDVN20200810_172407_V06"
+    },
+    {
+      "key": "2020/08/10/KDVN/KDVN20200810_173714_V06",
+      "time": "2020-08-10T17:37:14Z",
+      "bytes": 14858182,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KDVN/KDVN20200810_173714_V06"
+    }
+  ],
+  "KLOT": [
+    {
+      "key": "2020/08/10/KLOT/KLOT20200810_172929_V06",
+      "time": "2020-08-10T17:29:29Z",
+      "bytes": 5936138,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KLOT/KLOT20200810_172929_V06"
+    },
+    {
+      "key": "2020/08/10/KLOT/KLOT20200810_173307_V06",
+      "time": "2020-08-10T17:33:07Z",
+      "bytes": 6174236,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KLOT/KLOT20200810_173307_V06"
+    },
+    {
+      "key": "2020/08/10/KLOT/KLOT20200810_172505_V06",
+      "time": "2020-08-10T17:25:05Z",
+      "bytes": 6762281,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2020/08/10/KLOT/KLOT20200810_172505_V06"
+    }
+  ]
+}

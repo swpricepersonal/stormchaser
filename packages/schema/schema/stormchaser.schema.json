@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stormchaser.app/schema/stormchaser.schema.json",
+  "title": "Stormchaser",
+  "description": "Shared data model. Edit here, then run `npm run build -w packages/schema` (TS) and `uv run python -m stormchaser_ingest.codegen` (Pydantic).",
+  "type": "object",
+  "properties": {
+    "events": { "type": "array", "items": { "$ref": "#/$defs/StormEvent" } }
+  },
+  "$defs": {
+    "IsoTime": { "type": "string", "format": "date-time", "description": "UTC, ISO-8601" },
+    "LatLon": {
+      "type": "object",
+      "required": ["lat", "lon"],
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 }
+      },
+      "additionalProperties": false
+    },
+    "BBox": {
+      "type": "array",
+      "description": "[west, south, east, north] in degrees",
+      "items": { "type": "number" },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "EventKind": { "type": "string", "enum": ["convective", "tropical"] },
+    "LifecycleStatus": { "type": "string", "enum": ["active", "decaying", "ended"] },
+    "CellTrackPoint": {
+      "type": "object",
+      "required": ["t", "lat", "lon"],
+      "properties": {
+        "t": { "$ref": "#/$defs/IsoTime" },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "motion_dir_deg": {
+          "type": "number",
+          "description": "Direction the cell moves toward, degrees true"
+        },
+        "motion_kt": { "type": "number" },
+        "max_dbz": { "type": "number" },
+        "echo_top_kft": { "type": "number" },
+        "mesh_in": { "type": "number", "description": "Maximum expected size of hail, inches" },
+        "azshear": { "type": "number", "description": "MRMS low-level azimuthal shear, s^-1" },
+        "rotation_flag": { "type": "boolean" },
+        "tvs_flag": { "type": "boolean" },
+        "lightning_rate_fpm": { "type": "number", "description": "GLM flashes per minute" }
+      },
+      "additionalProperties": false
+    },
+    "Cell": {
+      "type": "object",
+      "required": ["id", "event_id", "status", "track"],
+      "properties": {
+        "id": { "type": "string" },
+        "event_id": { "type": "string" },
+        "parent_radar_ids": { "type": "array", "items": { "type": "string" } },
+        "status": { "$ref": "#/$defs/LifecycleStatus" },
+        "score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "track": { "type": "array", "items": { "$ref": "#/$defs/CellTrackPoint" } }
+      },
+      "additionalProperties": false
+    },
+    "SourceType": {
+      "type": "string",
+      "enum": ["webcam", "stream", "station", "radar_site", "sat_sector", "sounding"]
+    },
+    "Source": {
+      "type": "object",
+      "required": ["id", "type", "lat", "lon", "title", "attribution"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "$ref": "#/$defs/SourceType" },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "embed_url": { "type": "string" },
+        "thumbnail_url": { "type": "string" },
+        "attribution": { "type": "string" },
+        "live": { "type": "boolean" },
+        "last_update": { "$ref": "#/$defs/IsoTime" }
+      },
+      "additionalProperties": false
+    },
+    "ScoreBreakdown": {
+      "type": "object",
+      "description": "Each component normalized 0..1 before weighting",
+      "additionalProperties": { "type": "number" }
+    },
+    "StormEvent": {
+      "type": "object",
+      "required": ["id", "kind", "name", "status", "start", "bbox", "score"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/$defs/EventKind" },
+        "name": { "type": "string" },
+        "status": { "$ref": "#/$defs/LifecycleStatus" },
+        "start": { "$ref": "#/$defs/IsoTime" },
+        "end": { "$ref": "#/$defs/IsoTime" },
+        "bbox": { "$ref": "#/$defs/BBox" },
+        "centroid_track": { "type": "array", "items": { "$ref": "#/$defs/LatLon" } },
+        "score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "score_breakdown": { "$ref": "#/$defs/ScoreBreakdown" },
+        "featured": { "type": "boolean" },
+        "curator_note": { "type": "string" },
+        "cells": { "type": "array", "items": { "$ref": "#/$defs/Cell" } },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/Source" } }
+      },
+      "additionalProperties": false
+    },
+    "Snapshot": {
+      "type": "object",
+      "required": ["event_id", "valid_time", "event"],
+      "properties": {
+        "event_id": { "type": "string" },
+        "valid_time": { "$ref": "#/$defs/IsoTime" },
+        "event": { "$ref": "#/$defs/StormEvent" }
+      },
+      "additionalProperties": false
+    },
+    "SourceHealth": {
+      "type": "object",
+      "required": ["source", "ok", "checked_at"],
+      "properties": {
+        "source": { "type": "string" },
+        "ok": { "type": "boolean" },
+        "checked_at": { "$ref": "#/$defs/IsoTime" },
+        "last_success": { "$ref": "#/$defs/IsoTime" },
+        "message": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

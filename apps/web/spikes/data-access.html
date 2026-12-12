@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Spike 0.4 · Data access matrix</title>
+    <style>
+      body {
+        background: #06080b;
+        color: #d7e3ee;
+        font:
+          13px/1.4 'JetBrains Mono',
+          monospace;
+        padding: 16px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      td,
+      th {
+        border-bottom: 1px solid #1e2a36;
+        padding: 4px 8px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .ok {
+        color: #00ff7f;
+      }
+      .bad {
+        color: #ff2a2a;
+      }
+      .warn {
+        color: #ffb020;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Data access matrix (browser, direct CORS fetch)</h1>
+    <p>
+      Each source is fetched straight from this page. "CORS ok" means the browser can read it
+      without the Worker proxy. Then each is fetched again through the local Worker proxy
+      (<code>localhost:8787</code>) for comparison.
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>Source</th>
+          <th>Direct</th>
+          <th>Via proxy</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script type="module">
+      const now = new Date();
+      const ymd = now.toISOString().slice(0, 10).replaceAll('-', '');
+      const [Y, M, D] = [ymd.slice(0, 4), ymd.slice(4, 6), ymd.slice(6, 8)];
+      const s3 = (bucket, prefix) =>
+        `https://${bucket}.s3.amazonaws.com/?list-type=2&max-keys=3&prefix=${encodeURIComponent(prefix)}`;
+
+      // [id, label, url, note]
+      const SOURCES = [
+        ['nws-alerts', 'NWS active alerts', 'https://api.weather.gov/alerts/active?area=OK'],
+        [
+          'nws-obs',
+          'NWS latest station obs',
+          'https://api.weather.gov/stations/KOKC/observations/latest',
+        ],
+        [
+          'spc-outlook',
+          'SPC day 1 outlook GeoJSON',
+          'https://www.spc.noaa.gov/products/outlook/day1otlk_cat.nolyr.geojson',
+        ],
+        [
+          'spc-reports',
+          'SPC storm reports CSV (today)',
+          'https://www.spc.noaa.gov/climo/reports/today.csv',
+        ],
+        [
+          'iem-radar-tile',
+          'IEM NEXRAD mosaic tile (live)',
+          'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/4/3/6.png',
+        ],
+        [
+          'iem-radar-archive',
+          'IEM NEXRAD mosaic tile (2013-05-20 20:00Z)',
+          'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/ridge::USCOMP-N0Q-201305202000/4/3/6.png',
+        ],
+        [
+          'iem-sbw',
+          'IEM storm-based warnings at time',
+          'https://mesonet.agron.iastate.edu/geojson/sbw.geojson?ts=2013-05-20T20:00Z',
+        ],
+        [
+          'iem-lsr',
+          'IEM local storm reports (window)',
+          'https://mesonet.agron.iastate.edu/geojson/lsr.geojson?sts=201305201800&ets=201305202200&states=OK',
+        ],
+        [
+          'iem-asos',
+          'IEM ASOS currents',
+          'https://mesonet.agron.iastate.edu/api/1/currents.json?network=OK_ASOS',
+        ],
+        [
+          'iem-raob',
+          'IEM sounding (RAOB)',
+          'https://mesonet.agron.iastate.edu/json/raob.py?ts=201305201200&station=OUN',
+        ],
+        [
+          'nexrad-l2',
+          'NEXRAD Level II archive (S3 list)',
+          s3('unidata-nexrad-level2', '2013/05/20/KTLX/'),
+        ],
+        [
+          'nexrad-l2-object',
+          'NEXRAD Level II volume (S3 object, 1 KB range)',
+          'https://unidata-nexrad-level2.s3.amazonaws.com/2013/05/20/KTLX/KTLX20130520_200356_V06.gz',
+        ],
+        [
+          'nexrad-l2-rt',
+          'NEXRAD Level II real-time chunks (S3 list)',
+          s3('unidata-nexrad-level2-chunks', 'KTLX/'),
+        ],
+        ['nexrad-l3', 'NEXRAD Level III (unidata bucket)', s3('unidata-nexrad-level3', 'TLX_N0B_')],
+        [
+          'mrms',
+          'MRMS composite reflectivity (S3 list)',
+          s3('noaa-mrms-pds', 'CONUS/MergedReflectivityQCComposite_00.50/'),
+        ],
+        ['goes19-abi', 'GOES-19 ABI CONUS (S3 list)', s3('noaa-goes19', `ABI-L2-MCMIPC/${Y}/`)],
+        ['goes19-glm', 'GOES-19 GLM lightning (S3 list)', s3('noaa-goes19', `GLM-L2-LCFA/${Y}/`)],
+        ['hrrr', 'HRRR (S3 list)', s3('noaa-hrrr-bdp-pds', `hrrr.${ymd}/conus/`)],
+        [
+          'gibs-tile',
+          'NASA GIBS GOES-East GeoColor tile',
+          'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/default/GoogleMapsCompatible_Level7/2/1/1.png',
+        ],
+        [
+          'ndbc',
+          'NDBC latest buoy obs',
+          'https://www.ndbc.noaa.gov/data/latest_obs/latest_obs.txt',
+        ],
+        ['nhc', 'NHC CurrentStorms.json', 'https://www.nhc.noaa.gov/CurrentStorms.json'],
+        [
+          'windy',
+          'Windy Webcams API v3 (no key)',
+          'https://api.windy.com/webcams/api/v3/webcams?limit=1',
+          'needs x-windy-api-key header',
+        ],
+        [
+          'youtube',
+          'YouTube Data API v3 (no key)',
+          'https://www.googleapis.com/youtube/v3/search?part=snippet&q=storm&type=video&eventType=live',
+          'needs key',
+        ],
+      ];
+
+      async function probe(url, { range } = {}) {
+        const t0 = performance.now();
+        try {
+          const res = await fetch(url, {
+            mode: 'cors',
+            headers: range ? { Range: 'bytes=0-1023' } : {},
+          });
+          const body = await res.arrayBuffer();
+          return {
+            ok: res.ok,
+            status: res.status,
+            ms: Math.round(performance.now() - t0),
+            bytes: body.byteLength,
+            type: res.headers.get('content-type'),
+          };
+        } catch (e) {
+          return {
+            ok: false,
+            status: 0,
+            ms: Math.round(performance.now() - t0),
+            error: String(e.message || e),
+          };
+        }
+      }
+      const fmt = (r) =>
+        r.status === 0
+          ? `<span class="bad">blocked/failed</span> <small>${r.error}</small>`
+          : `<span class="${r.ok ? 'ok' : 'warn'}">${r.status}</span> <small>${r.ms} ms · ${r.bytes} B · ${r.type ?? ''}</small>`;
+
+      const results = [];
+      const tbody = document.getElementById('rows');
+      for (const [id, label, url, note] of SOURCES) {
+        const range = id === 'nexrad-l2-object';
+        const direct = await probe(url, { range });
+        const viaProxy = await probe(`http://localhost:8787/proxy?url=${encodeURIComponent(url)}`, {
+          range,
+        });
+        results.push({ id, label, url, direct, viaProxy, note });
+        tbody.insertAdjacentHTML(
+          'beforeend',
+          `<tr><td>${label}<br><small>${id}</small></td><td>${fmt(direct)}</td><td>${fmt(viaProxy)}</td><td>${note ?? ''}</td></tr>`,
+        );
+      }
+      window.__results = results;
+      document.title = 'done';
+    </script>
+  </body>
+</html>

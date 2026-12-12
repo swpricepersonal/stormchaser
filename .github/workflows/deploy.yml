@@ -1,0 +1,29 @@
+name: Deploy
+
+# Needs repo secrets CLOUDFLARE_API_TOKEN (Pages: Edit, Workers Scripts: Edit, R2 and D1: Edit)
+# and CLOUDFLARE_ACCOUNT_ID. Manual for now; switch to `push: branches: [main]` once set up.
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_API_BASE: https://stormchaser-api.${{ vars.WORKERS_SUBDOMAIN }}.workers.dev
+          VITE_CESIUM_ION_TOKEN: ${{ secrets.VITE_CESIUM_ION_TOKEN }}
+      - name: Deploy API Worker
+        run: npx wrangler deploy
+        working-directory: workers/api
+      - name: Deploy web app to Cloudflare Pages
+        run: npx wrangler pages deploy apps/web/dist --project-name stormchaser --branch main

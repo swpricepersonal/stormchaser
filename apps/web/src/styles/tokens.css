@@ -1,0 +1,33 @@
+/* Stormchaser design tokens: dark mission control. See docs/DEVELOPMENT_PLAN.md §5.1 */
+:root {
+  --bg: #06080b;
+  --panel: rgba(14, 18, 24, 0.72);
+  --panel-solid: #0e1218;
+  --hairline: #1e2a36;
+  --text: #d7e3ee;
+  --text-dim: #7d8fa1;
+  --accent: #3de0ff;
+  --accent-dim: rgba(61, 224, 255, 0.18);
+  --amber: #ffb020;
+
+  /* NWS hazard colors */
+  --hz-tornado: #ff2a2a;
+  --hz-severe: #ffa500;
+  --hz-flood: #00ff7f;
+  --hz-emergency: #ff3bd4;
+  --hz-watch-tornado: #ffff00;
+
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius: 10px;
+  --blur: blur(14px) saturate(140%);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur: 0ms;
+  }
+}

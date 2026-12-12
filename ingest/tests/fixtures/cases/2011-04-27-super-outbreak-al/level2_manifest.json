@@ -1,0 +1,62 @@
+{
+  "KBMX": [
+    {
+      "key": "2011/04/27/KBMX/KBMX20110427_221035_V03.gz",
+      "time": "2011-04-27T22:10:35Z",
+      "bytes": 5003264,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KBMX/KBMX20110427_221035_V03.gz"
+    },
+    {
+      "key": "2011/04/27/KBMX/KBMX20110427_220559_V03.gz",
+      "time": "2011-04-27T22:05:59Z",
+      "bytes": 4951765,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KBMX/KBMX20110427_220559_V03.gz"
+    },
+    {
+      "key": "2011/04/27/KBMX/KBMX20110427_221510_V03.gz",
+      "time": "2011-04-27T22:15:10Z",
+      "bytes": 5036878,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KBMX/KBMX20110427_221510_V03.gz"
+    }
+  ],
+  "KHTX": [
+    {
+      "key": "2011/04/27/KHTX/KHTX20110427_221155_V03.gz",
+      "time": "2011-04-27T22:11:55Z",
+      "bytes": 7732733,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KHTX/KHTX20110427_221155_V03.gz"
+    },
+    {
+      "key": "2011/04/27/KHTX/KHTX20110427_220715_V03.gz",
+      "time": "2011-04-27T22:07:15Z",
+      "bytes": 7772900,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KHTX/KHTX20110427_220715_V03.gz"
+    },
+    {
+      "key": "2011/04/27/KHTX/KHTX20110427_221634_V03.gz",
+      "time": "2011-04-27T22:16:34Z",
+      "bytes": 1085146,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KHTX/KHTX20110427_221634_V03.gz"
+    }
+  ],
+  "KGWX": [
+    {
+      "key": "2011/04/27/KGWX/KGWX20110427_221023_V04.gz",
+      "time": "2011-04-27T22:10:23Z",
+      "bytes": 2530646,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KGWX/KGWX20110427_221023_V04.gz"
+    },
+    {
+      "key": "2011/04/27/KGWX/KGWX20110427_220546_V04.gz",
+      "time": "2011-04-27T22:05:46Z",
+      "bytes": 2566833,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KGWX/KGWX20110427_220546_V04.gz"
+    },
+    {
+      "key": "2011/04/27/KGWX/KGWX20110427_221501_V04.gz",
+      "time": "2011-04-27T22:15:01Z",
+      "bytes": 2512667,
+      "url": "https://unidata-nexrad-level2.s3.amazonaws.com/2011/04/27/KGWX/KGWX20110427_221501_V04.gz"
+    }
+  ]
+}
