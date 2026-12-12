@@ -1,23 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_OVERLAYS, OVERLAYS } from './imagery';
+import { Math as CMath } from 'cesium';
+import { GIBS_4326_TILING } from './imagery';
 
-describe('satellite overlay registry', () => {
-  it('has a default state for every overlay', () => {
-    expect(Object.keys(DEFAULT_OVERLAYS).sort()).toEqual(Object.keys(OVERLAYS).sort());
-  });
-
-  it('cuts GOES-West at the East/West split so the disks do not overlap', () => {
-    for (const id of ['goesWestGeoColor', 'goesWestIR'] as const) {
-      expect(OVERLAYS[id].cutoutRectangle).toBeDefined();
-    }
-    for (const id of ['goesEastGeoColor', 'goesEastIR'] as const) {
-      expect(OVERLAYS[id].cutoutRectangle).toBeUndefined();
-    }
-  });
-
-  it('uses GIBS GoogleMapsCompatible tile matrix sets', () => {
-    for (const def of Object.values(OVERLAYS)) {
-      expect(def.layer.tileMatrixSet).toMatch(/^GoogleMapsCompatible_Level\d$/);
-    }
+describe('GIBS EPSG:4326 tiling', () => {
+  it('uses 288° level-0 tiles anchored at the top-left of the globe', () => {
+    const r = GIBS_4326_TILING.rectangle;
+    expect(CMath.toDegrees(r.west)).toBeCloseTo(-180);
+    expect(CMath.toDegrees(r.north)).toBeCloseTo(90);
+    expect(CMath.toDegrees(r.east - r.west) / 2).toBeCloseTo(288);
+    expect(CMath.toDegrees(r.north - r.south)).toBeCloseTo(288);
   });
 });

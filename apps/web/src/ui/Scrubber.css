@@ -1,0 +1,194 @@
+.scrubber {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 22px;
+  height: 56px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+}
+.sc-buttons {
+  display: flex;
+  gap: 4px;
+}
+.sc-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 10px;
+  cursor: pointer;
+}
+.sc-btn.play {
+  width: 36px;
+  font-size: 12px;
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+.sc-btn:hover {
+  background: var(--accent-dim);
+}
+.sc-track {
+  position: relative;
+  flex: 1;
+  height: 40px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.sc-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 13px;
+  height: 4px;
+  border-radius: 2px;
+  background: #1a2531;
+  overflow: hidden;
+}
+.sc-fill {
+  height: 100%;
+  background: linear-gradient(90deg, rgba(61, 224, 255, 0.15), rgba(61, 224, 255, 0.55));
+}
+.sc-marker {
+  position: absolute;
+  top: 7px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  border-radius: 1px;
+  pointer-events: none;
+  opacity: 0.85;
+}
+.sc-marker.tornado-warning {
+  background: var(--hz-tornado);
+}
+.sc-marker.severe-warning {
+  background: var(--hz-severe);
+  height: 9px;
+  top: 6px;
+  opacity: 0.6;
+}
+.sc-marker.tornado-report {
+  top: 4px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: var(--hz-tornado);
+  box-shadow: 0 0 0 1.5px #06080b;
+  opacity: 1;
+}
+.sc-marker.hail-report,
+.sc-marker.wind-report {
+  top: 19px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #33d17a;
+  opacity: 0.7;
+}
+.sc-marker.wind-report {
+  background: #3d8bff;
+}
+.sc-tick {
+  position: absolute;
+  top: 26px;
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  color: #56687a;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.sc-head {
+  position: absolute;
+  top: 6px;
+  width: 2px;
+  height: 18px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  pointer-events: none;
+}
+.sc-head::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: -5px;
+  width: 12px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.sc-head-label {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  color: #06080b;
+  background: var(--accent);
+  white-space: nowrap;
+}
+.sc-track:focus-visible .sc-head {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.sc-speeds {
+  display: flex;
+  border: 1px solid var(--hairline);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.sc-speed {
+  padding: 5px 8px;
+  border: 0;
+  background: none;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.sc-speed.on {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+.sc-live {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--hairline);
+  background: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.sc-live.on {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+.sc-live:hover {
+  border-color: var(--accent);
+}
+@media (max-width: 720px) {
+  .scrubber {
+    left: 8px;
+    right: 8px;
+    bottom: 60px;
+    height: 52px;
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .sc-buttons .sc-btn:not(.play),
+  .sc-speeds .sc-speed:not(.on) {
+    display: none;
+  }
+}

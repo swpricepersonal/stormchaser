@@ -1,20 +1,33 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { GlobeView } from './globe/GlobeView';
+import { useLayers } from './layers/layerStore';
+import { layerDefaults, layerExclusive } from './layers/registry';
+import { useClockDriver } from './time/useClockDriver';
+import { applyUrl, syncUrl } from './time/urlState';
+import { Drawer } from './ui/Drawer';
+import { HoverCard } from './ui/HoverCard';
+import { LeftRail } from './ui/LeftRail';
+import { Scrubber } from './ui/Scrubber';
 import { TopBar } from './ui/TopBar';
-import { LayerRail } from './ui/LayerRail';
-import { DEFAULT_OVERLAYS, type OverlayId } from './globe/imagery';
+import { useKeyboard } from './ui/useKeyboard';
 import './App.css';
 
+// Before first render: restore layer settings and read ?case=/&t= so the globe starts at the right time.
+useLayers.getState().init(layerDefaults(), layerExclusive());
+applyUrl();
+
 export function App() {
-  const [overlays, setOverlays] = useState<Record<OverlayId, boolean>>(DEFAULT_OVERLAYS);
+  useClockDriver();
+  useKeyboard();
+  useEffect(() => syncUrl(), []);
   return (
     <div className="app">
-      <GlobeView overlays={overlays} />
+      <GlobeView />
       <TopBar />
-      <LayerRail
-        overlays={overlays}
-        onToggle={(id) => setOverlays((o) => ({ ...o, [id]: !o[id] }))}
-      />
+      <LeftRail />
+      <Drawer />
+      <Scrubber />
+      <HoverCard />
     </div>
   );
 }

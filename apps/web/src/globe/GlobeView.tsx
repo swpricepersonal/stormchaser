@@ -1,29 +1,35 @@
 import { useEffect, useRef } from 'react';
 import {
+  Cartesian2,
   Cartesian3,
   Color,
   EllipsoidTerrainProvider,
+  Entity,
   ImageryLayer,
   Ion,
+  Rectangle,
+  ScreenSpaceEventHandler,
+  ScreenSpaceEventType,
   Terrain,
   Viewer,
 } from 'cesium';
-import { baseImagery, nightLights, OVERLAYS, overlayProvider, type OverlayId } from './imagery';
+import { LayerManager } from '../layers/LayerManager';
+import { LAYERS } from '../layers/registry';
+import type { Tooltip } from '../layers/vector/geojsonLayer';
+import { caseById } from '../time/cases';
+import { useClock } from '../time/clockStore';
+import { useHover } from './hoverStore';
+import { baseImagery, nightLights } from './imagery';
 import './GlobeView.css';
 
 const ionToken = import.meta.env.VITE_CESIUM_ION_TOKEN;
 if (ionToken) Ion.defaultAccessToken = ionToken;
 
-interface Props {
-  overlays: Record<OverlayId, boolean>;
-}
+const HOME = Cartesian3.fromDegrees(-97, 33, 9_000_000);
 
-export function GlobeView({ overlays }: Props) {
+export function GlobeView() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const viewerRef = useRef<Viewer | null>(null);
-  const overlayLayers = useRef(new Map<OverlayId, ImageryLayer>());
 
-  // Create the viewer once.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -50,12 +56,11 @@ export function GlobeView({ overlays }: Props) {
       requestRenderMode: true,
       maximumRenderTimeChange: Infinity,
     });
-    viewerRef.current = viewer;
 
     const { scene } = viewer;
     scene.backgroundColor = Color.fromCssColorString('#06080B');
     scene.globe.baseColor = Color.fromCssColorString('#0A1018');
-    scene.globe.enableLighting = true; // day/night terminator
+    scene.globe.enableLighting = true; // day/night terminator follows the app clock
     scene.globe.showGroundAtmosphere = true;
     scene.globe.atmosphereLightIntensity = 12;
     if (scene.skyAtmosphere) {
@@ -63,50 +68,68 @@ export function GlobeView({ overlays }: Props) {
       scene.skyAtmosphere.brightnessShift = -0.2;
     }
 
-    // City lights show on the night side only.
     const night = viewer.imageryLayers.addImageryProvider(nightLights());
-    night.dayAlpha = 0.0;
+    night.dayAlpha = 0;
     night.nightAlpha = 0.9;
     night.brightness = 1.6;
 
-    // Start over the central US, the MVP focus region.
-    viewer.camera.setView({ destination: Cartesian3.fromDegrees(-97, 33, 9_000_000) });
+    viewer.camera.setView({ destination: HOME });
 
-    const layers = overlayLayers.current;
+    const manager = new LayerManager(viewer, LAYERS);
+
+    // Hover: collect tooltips of everything under the cursor (stacked warnings, watches…).
+    const handler = new ScreenSpaceEventHandler(scene.canvas);
+    let pending = 0;
+    handler.setInputAction((m: { endPosition: Cartesian2 }) => {
+      cancelAnimationFrame(pending);
+      const pos = Cartesian2.clone(m.endPosition);
+      pending = requestAnimationFrame(() => {
+        const picks = scene.drillPick(pos, 6);
+        const seen = new Set<string>();
+        const items: Tooltip[] = [];
+        for (const p of picks) {
+          const e = p?.id;
+          if (!(e instanceof Entity) || !e.properties) continue;
+          const tip = e.properties.getValue(viewer.clock.currentTime)?.tooltip as
+            Tooltip | undefined;
+          const key = e.properties.getValue(viewer.clock.currentTime)?.layerItem as
+            string | undefined;
+          if (tip && key && !seen.has(key)) {
+            seen.add(key);
+            items.push(tip);
+          }
+        }
+        useHover.getState().set(items, pos.x, pos.y);
+      });
+    }, ScreenSpaceEventType.MOUSE_MOVE);
+
+    // Fly to a case when one is opened.
+    const flyToCase = (id: string | null) => {
+      const c = caseById(id);
+      if (!c) return;
+      const [w, s, e, n] = c.bbox;
+      const pad = 2.5;
+      viewer.camera.flyTo({
+        destination: Rectangle.fromDegrees(w - pad, s - pad, e + pad, n + pad),
+        duration: 2.2,
+      });
+    };
+    flyToCase(useClock.getState().caseId);
+    const unsubCase = useClock.subscribe(
+      (s, prev) => s.caseId !== prev.caseId && flyToCase(s.caseId),
+    );
+
+    // Debug/test hook (used by Playwright): the viewer, read-only.
+    (window as unknown as { __stormchaser?: unknown }).__stormchaser = { viewer };
+
     return () => {
-      layers.clear();
+      unsubCase();
+      handler.destroy();
+      cancelAnimationFrame(pending);
+      manager.destroy();
       viewer.destroy();
-      viewerRef.current = null;
     };
   }, []);
-
-  // Sync satellite overlays with toggles.
-  useEffect(() => {
-    const viewer = viewerRef.current;
-    if (!viewer) return;
-    for (const id of Object.keys(OVERLAYS) as OverlayId[]) {
-      const existing = overlayLayers.current.get(id);
-      if (overlays[id] && !existing) {
-        const def = OVERLAYS[id];
-        const layer = new ImageryLayer(overlayProvider(id), {
-          alpha: def.alpha,
-          cutoutRectangle: def.cutoutRectangle,
-        });
-        // Keep a stable draw order (registry order) no matter which toggle came first.
-        const order = Object.keys(OVERLAYS) as OverlayId[];
-        const above = order
-          .slice(order.indexOf(id) + 1)
-          .map((o) => overlayLayers.current.get(o))
-          .find((l) => l);
-        viewer.imageryLayers.add(layer, above ? viewer.imageryLayers.indexOf(above) : undefined);
-        overlayLayers.current.set(id, layer);
-      } else if (!overlays[id] && existing) {
-        viewer.imageryLayers.remove(existing, true);
-        overlayLayers.current.delete(id);
-      }
-    }
-    viewer.scene.requestRender();
-  }, [overlays]);
 
   return <div ref={containerRef} className="globe" data-testid="globe" />;
 }

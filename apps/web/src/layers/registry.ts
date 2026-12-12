@@ -1,0 +1,17 @@
+import { GIBS_PRODUCTS, gibsLayer } from './imagery/gibs';
+import { radarLayer } from './imagery/radar';
+import type { LayerDef, LayerGroup } from './types';
+import { hazardLayers } from './vector/hazards';
+
+/**
+ * Every map layer, bottom to top. Adding a layer = adding an entry here.
+ * Array order is draw order (imagery z, and the order of the layer panel within a group).
+ */
+export const LAYERS: LayerDef[] = [...GIBS_PRODUCTS.map(gibsLayer), radarLayer, ...hazardLayers];
+
+export const GROUP_ORDER: LayerGroup[] = ['Hazards', 'Radar', 'Satellite', 'Outlooks'];
+
+export const layerDefaults = () =>
+  Object.fromEntries(LAYERS.map((l) => [l.id, { on: l.defaultOn, opacity: l.defaultOpacity }]));
+
+export const layerExclusive = () => Object.fromEntries(LAYERS.map((l) => [l.id, l.exclusive]));

@@ -1,116 +1,45 @@
 import {
   Credit,
+  GeographicTilingScheme,
   Rectangle,
   WebMapTileServiceImageryProvider,
-  WebMercatorTilingScheme,
   type ImageryProvider,
 } from 'cesium';
 
 /**
- * NASA GIBS (Global Imagery Browse Services) WMTS layers, EPSG:3857.
- * Catalog: https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml
- * Geostationary layers update every 10 minutes; `default` time = latest available.
+ * Static base imagery from NASA GIBS in EPSG:4326, which (unlike Web Mercator) covers the
+ * poles, so the globe has no black caps when tilted. Time-aware overlays live in src/layers.
+ *
+ * GIBS's EPSG:4326 level-0 tiles are 512 px at 0.5625°/px = 288°, so the tiling scheme's
+ * rectangle is 2 × 288° wide and 288° tall, anchored at the top-left (-180°, 90°).
  */
-const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best';
-const gibsCredit = new Credit('Imagery: NASA GIBS / NOAA GOES');
+const GIBS_4326 = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best';
+const credit = new Credit('Base imagery: NASA GIBS');
 
-interface GibsLayer {
-  layer: string;
-  tileMatrixSet: string; // GoogleMapsCompatible_LevelN
-  ext: 'jpg' | 'png';
-}
+export const GIBS_4326_TILING = new GeographicTilingScheme({
+  rectangle: Rectangle.fromDegrees(-180, 90 - 288, -180 + 2 * 288, 90),
+  numberOfLevelZeroTilesX: 2,
+  numberOfLevelZeroTilesY: 1,
+});
 
-function gibsProvider({ layer, tileMatrixSet, ext }: GibsLayer, time = 'default'): ImageryProvider {
-  const maximumLevel = Number(tileMatrixSet.replace(/\D+/g, ''));
+function gibs4326(
+  layer: string,
+  time: string,
+  ext: 'jpeg' | 'png',
+  maximumLevel: number,
+): ImageryProvider {
   return new WebMapTileServiceImageryProvider({
-    url: `${GIBS}/${layer}/default/${time}/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.${ext}`,
+    url: `${GIBS_4326}/${layer}/default/${time}/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.${ext}`,
     layer,
     style: 'default',
-    tileMatrixSetID: tileMatrixSet,
-    format: ext === 'jpg' ? 'image/jpeg' : 'image/png',
-    tilingScheme: new WebMercatorTilingScheme(),
+    format: ext === 'jpeg' ? 'image/jpeg' : 'image/png',
+    tileMatrixSetID: '500m',
+    tilingScheme: GIBS_4326_TILING,
     maximumLevel,
-    credit: gibsCredit,
+    credit,
   });
 }
 
 export const baseImagery = () =>
-  gibsProvider({
-    layer: 'BlueMarble_ShadedRelief_Bathymetry',
-    tileMatrixSet: 'GoogleMapsCompatible_Level8',
-    ext: 'jpg',
-  });
-
-export const nightLights = () =>
-  gibsProvider(
-    { layer: 'VIIRS_Black_Marble', tileMatrixSet: 'GoogleMapsCompatible_Level8', ext: 'png' },
-    '2016-01-01',
-  );
-
-export type OverlayId = 'goesEastGeoColor' | 'goesWestGeoColor' | 'goesEastIR' | 'goesWestIR';
-
-/**
- * GOES-East and GOES-West disks overlap over the western US. GOES-West is drawn above
- * GOES-East with everything east of ~106°W cut out, so each area is seen by the satellite with
- * the better viewing angle. (Using ImageryLayer `rectangle` for this produced white tiles at
- * the clip edge in Cesium 1.148; `cutoutRectangle` is a shader discard and renders cleanly.)
- */
-const GOES_SPLIT_LON = -106;
-const WEST_CUTOUT = Rectangle.fromDegrees(GOES_SPLIT_LON, -90, 20, 90);
-
-export interface OverlayDef {
-  label: string;
-  layer: GibsLayer;
-  alpha: number;
-  cutoutRectangle?: Rectangle;
-}
-
-export const OVERLAYS: Record<OverlayId, OverlayDef> = {
-  goesEastGeoColor: {
-    label: 'GOES-East GeoColor',
-    layer: {
-      layer: 'GOES-East_ABI_GeoColor',
-      tileMatrixSet: 'GoogleMapsCompatible_Level7',
-      ext: 'png',
-    },
-    alpha: 0.9,
-  },
-  goesWestGeoColor: {
-    label: 'GOES-West GeoColor',
-    layer: {
-      layer: 'GOES-West_ABI_GeoColor',
-      tileMatrixSet: 'GoogleMapsCompatible_Level7',
-      ext: 'png',
-    },
-    alpha: 0.9,
-    cutoutRectangle: WEST_CUTOUT,
-  },
-  goesEastIR: {
-    label: 'GOES-East Clean IR (B13)',
-    layer: {
-      layer: 'GOES-East_ABI_Band13_Clean_Infrared',
-      tileMatrixSet: 'GoogleMapsCompatible_Level6',
-      ext: 'png',
-    },
-    alpha: 0.75,
-  },
-  goesWestIR: {
-    label: 'GOES-West Clean IR (B13)',
-    layer: {
-      layer: 'GOES-West_ABI_Band13_Clean_Infrared',
-      tileMatrixSet: 'GoogleMapsCompatible_Level6',
-      ext: 'png',
-    },
-    alpha: 0.75,
-    cutoutRectangle: WEST_CUTOUT,
-  },
-};
-
-export const DEFAULT_OVERLAYS: Record<OverlayId, boolean> = {
-  goesEastGeoColor: true,
-  goesWestGeoColor: true,
-  goesEastIR: false,
-  goesWestIR: false,
-};
-
-export const overlayProvider = (id: OverlayId) => gibsProvider(OVERLAYS[id].layer);
+  gibs4326('BlueMarble_ShadedRelief_Bathymetry', '2004-08-01', 'jpeg', 8);
+export const nightLights = () => gibs4326('VIIRS_Black_Marble', '2016-01-01', 'png', 8);

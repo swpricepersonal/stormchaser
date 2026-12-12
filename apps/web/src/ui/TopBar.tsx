@@ -1,16 +1,83 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CASES } from '../time/cases';
+import { useClock } from '../time/clockStore';
+import { dayLabel, hhmmZ } from '../time/timeUtils';
+import { useUi } from './uiStore';
 import './TopBar.css';
 
-function utcClock(d: Date) {
-  return d.toISOString().slice(11, 19) + 'Z';
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+function CaseMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const caseId = useClock((s) => s.caseId);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => ref.current?.contains(e.target as Node) || setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  return (
+    <div className="case-menu" ref={ref}>
+      <button
+        className="tb-btn"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="long">Case library</span>
+        <span className="short">Cases</span> <span aria-hidden>▾</span>
+      </button>
+      {open && (
+        <div className="case-list panel" role="menu">
+          <p className="case-hint">
+            Replay a historic outbreak. Live data returns with the LIVE button.
+          </p>
+          {CASES.map((c) => (
+            <button
+              key={c.id}
+              role="menuitem"
+              className={`case-item${c.id === caseId ? ' active' : ''}`}
+              onClick={() => {
+                useClock.getState().openCase(c);
+                setOpen(false);
+              }}
+            >
+              <span className="case-name">{c.name}</span>
+              <span className="case-meta mono">
+                {dayLabel(c.peak)} · peak {hhmmZ(c.peak)} · {c.states.join(', ')}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function TopBar() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
+  const now = useNow();
+  const mode = useClock((s) => s.mode);
+  const following = useClock((s) => s.following);
+  const time = useClock((s) => s.time);
+  const caseId = useClock((s) => s.caseId);
+  const caseName = CASES.find((c) => c.id === caseId)?.name;
+  const railOpen = useUi((s) => s.railOpen);
+  const live = mode === 'live';
+  const behind = live && !following ? Math.round((now - time) / 60000) : 0;
 
   return (
     <header className="topbar panel">
@@ -18,12 +85,35 @@ export function TopBar() {
         <img src="/favicon.svg" alt="" width={22} height={22} />
         <span>STORMCHASER</span>
       </div>
-      <div className="live">
-        <span className="live-dot" aria-hidden /> LIVE
+      <button
+        className="tb-btn rail-btn"
+        aria-expanded={railOpen}
+        onClick={() => useUi.getState().toggleRail()}
+        title="Show or hide layers"
+      >
+        Layers
+      </button>
+      {live ? (
+        <button
+          className={`mode live${following ? '' : ' paused'}`}
+          onClick={() => useClock.getState().goLive()}
+          title={following ? 'Showing live data' : 'Jump back to now (L)'}
+        >
+          <span className="live-dot" aria-hidden /> LIVE
+          {behind > 0 && <span className="mono behind">−{behind} min</span>}
+        </button>
+      ) : (
+        <div className="mode replay" title={caseName}>
+          REPLAY{caseName && <span className="case-title">{caseName}</span>}
+        </div>
+      )}
+      <CaseMenu />
+      <div className="tb-time">
+        <span className="tb-day">{dayLabel(time)}</span>
+        <time className="mono clock" dateTime={new Date(time).toISOString()}>
+          {new Date(time).toISOString().slice(11, 19)}Z
+        </time>
       </div>
-      <time className="mono clock" dateTime={now.toISOString()}>
-        {utcClock(now)}
-      </time>
     </header>
   );
 }

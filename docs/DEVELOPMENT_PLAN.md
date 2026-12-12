@@ -379,10 +379,10 @@ Start **Phase 0**, tasks 0.1 → 0.7. The spikes (0.4–0.6) come first after sc
 |---|---|---|---|
 | 0.1 | Monorepo scaffold | ✅ Done | npm workspaces (pnpm not installed; corepack needs admin). TypeScript 7 for typechecking, TS 6 under typescript-eslint. Python via uv on system Python 3.14. CI in `.github/workflows/ci.yml`. |
 | 0.2 | Dark Cesium globe + GIBS | ✅ Done | GOES-East/West GeoColor and IR, split at 106°W with `cutoutRectangle` (`rectangle` gave white tiles). City lights on the night side. Terrain only with `VITE_CESIUM_ION_TOKEN`. North cap above ~85° is empty (Web Mercator); switch the base layer to EPSG:4326 in Phase 1. |
-| 0.3 | Deploy pipeline, Worker, R2, D1 | 🟡 Code done, not deployed | Worker `/health`, `/status`, `/data/*`, allowlisted `/proxy` with edge cache, all working under `wrangler dev`. `deploy.yml` is ready. **Needs you:** Cloudflare account, `wrangler login`, R2 bucket + D1 database, API token secrets. |
+| 0.3 | Deploy pipeline, Worker, R2, D1 | ✅ Deployed | API at `stormchaser-api.swprice22.workers.dev`, site at `stormchaser-25e.pages.dev`. Manual `deploy.yml`; CORS allows the site and its preview deploys. |
 | 0.4 | Data access matrix | ✅ Done | `docs/data-access.md`. Almost everything is direct-CORS. Proxy needed only for NDBC, NHC and keyed APIs. **Findings:** NEXRAD archive bucket moved; GIBS keeps GOES for ~90 days only. |
 | 0.5 | NEXRAD Level II in-browser decode | ✅ Done | `docs/spikes/0.5-nexrad-decode.md`. 0.6–2.5 s per volume in a worker (production build); 0.3–0.8 M points ≥ 20 dBZ for strong storms. 3D radar stays client-side. |
-| 0.6 | GitHub Actions → R2 ingest | 🟡 Code done, drift not measured | `ingest/` + `.github/workflows/ingest.yml` (10-min cron). Writes `status.json` and a cron-drift log (`ops/cron-drift.json`). Runs locally (writes to `ingest/.out/`) for live and archive times. **Needs you:** GitHub repo (public recommended) + R2 secrets; then read the drift log after ~1 day. |
+| 0.6 | GitHub Actions → R2 ingest | 🟡 Running, drift not measured yet | `ingest/` + `.github/workflows/ingest.yml` (10-min cron). Writes `status.json` and a cron-drift log (`ops/cron-drift.json`). Runs locally (writes to `ingest/.out/`) for live and archive times. Live since 2026-12-12 on a 10-min schedule. **Remaining:** read `/data/ops/cron-drift.json` after ~1 day. |
 | 0.7 | Archived test cases + fixtures | ✅ Done | `data/cases.json` (5 cases, peak times checked against IEM reports) and `ingest/tests/fixtures/cases/` (440 KB: warnings at peak, storm reports, Level II manifests). Radar volumes download on demand, never committed. |
 
 ### Decisions taken during Phase 0
@@ -392,3 +392,22 @@ Start **Phase 0**, tasks 0.1 → 0.7. The spikes (0.4–0.6) come first after sc
   gotchas and their fixes).
 - **Judge performance only on production builds.** The dev server was ~10× slower for radar decoding.
 
+## 12. Phase 1 status (2026-12-12)
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 1.1 | Layer registry + toggles | ✅ Done | `apps/web/src/layers/registry.ts`: one entry per layer (group, z-order, defaults, attribution, exclusive group). A layer exists in Cesium only while on. On/off and opacity persist in localStorage. Status line per layer (ready / loading / unavailable / error). |
+| 1.2 | Global clock + scrubber | ✅ Done | `time/clockStore.ts` drives every layer and Cesium's clock. Live = last 6 h, pinned to now; replay = a case's window. Play 1x/4x/16x (5/20/80 data-min per second), step ±5 min (Shift ±30), LIVE snap. URL holds `?case=&t=`. Warning and report markers on the track. |
+| 1.3 | GIBS GOES layer (time-aware) | ✅ Done | GeoColor, clean IR, air mass (radio group). Frame list from GIBS DescribeDomains (frames come ~30 min late and some are missing). Never shows a future frame; live keeps the newest frame up to 75 min. Older than ~90 days shows "unavailable". |
+| 1.4 | IEM NEXRAD mosaic (time-aware) | ✅ Done | 5-min `USCOMP-N0Q` frames; checked against the Moore case at 20:00Z. |
+| 1.5 | Warnings | ✅ Done | Polygons from IEM `api/1/vtec/sbw_interval` (includes every update; `sbw.geojson` only has the original polygon, so warnings vanished at their first update). Tags (tornado observed, damage threat, PDS/emergency) from `sbw.geojson`. Hover card shows details. |
+| 1.6 | Outlooks, MDs, watches, reports | ✅ Done | Day 1 categorical outlook picks the cycle in force at the clock time; watches sampled hourly; MDs; LSRs coloured tornado/hail/wind and kept on the globe after they happen. |
+| 1.7 | UI shell | ✅ Done | Top bar (LIVE / REPLAY badge, case library, data time), collapsible left rail (Top storms placeholder + layers), empty storm drawer, scrubber, hover card. Phones: layers as a top sheet, drawer as a bottom sheet. Keys: space, ←/→, L, 1–9. |
+
+### Decisions taken during Phase 1
+- **One source for live and replay hazards (IEM)**, instead of api.weather.gov for live: IEM has near-real-time data
+  with CORS *and* history, so the live 6 h scrubber can show past warnings too.
+- **Base imagery in EPSG:4326** (GIBS 288° level-0 tiles) so the poles are covered; time-aware overlays stay in Web
+  Mercator.
+- **Entity `availability`** does the show/hide for vector layers: a layer fetches its whole window once and Cesium
+  filters by the clock, so scrubbing and playback cost no requests.

@@ -1,0 +1,32 @@
+.hover-card {
+  position: absolute;
+  z-index: 30;
+  width: 300px;
+  padding: 8px;
+  pointer-events: none;
+  display: grid;
+  gap: 6px;
+  background: rgba(10, 14, 20, 0.92);
+}
+.hc-item {
+  border-left: 3px solid;
+  padding: 2px 0 2px 9px;
+}
+.hc-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.hc-line {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+.hc-title + .hc-line {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.hc-more {
+  font-size: 10.5px;
+  color: var(--text-dim);
+}

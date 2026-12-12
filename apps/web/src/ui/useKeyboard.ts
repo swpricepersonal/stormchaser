@@ -1,0 +1,36 @@
+import { useEffect } from 'react';
+import { useLayers } from '../layers/layerStore';
+import { useClock } from '../time/clockStore';
+import { PANEL_LAYERS } from './LeftRail';
+
+/** Global shortcuts (docs/DEVELOPMENT_PLAN.md §5.2): space, ←/→, L, 1–9. */
+export function useKeyboard() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        el.closest('input[type=text], textarea, [contenteditable]')
+      )
+        return;
+      const clock = useClock.getState();
+      if (e.key === ' ' && !el.closest('button')) {
+        e.preventDefault();
+        clock.togglePlay();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (el.closest('input[type=range]')) return;
+        e.preventDefault();
+        clock.step(e.key === 'ArrowLeft' ? -1 : 1, e.shiftKey ? 30 : 5);
+      } else if (e.key === 'l' || e.key === 'L') {
+        clock.goLive();
+      } else if (/^[1-9]$/.test(e.key)) {
+        const def = PANEL_LAYERS[Number(e.key) - 1];
+        if (def) useLayers.getState().toggle(def.id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
