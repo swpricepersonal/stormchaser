@@ -13,11 +13,11 @@
     {
       "binding": "DB",
       "database_name": "stormchaser",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "a51dbcf5-a5f3-427b-a30c-b2ced956a40c",
     },
   ],
   "vars": {
-    "ALLOWED_ORIGINS": "http://localhost:5173,https://stormchaser.pages.dev",
+    "ALLOWED_ORIGINS": "http://localhost:5173,https://stormchaser-25e.pages.dev",
   },
   // Secrets (set with `npx wrangler secret put NAME`, or .dev.vars locally):
   //   WINDY_API_KEY, YOUTUBE_API_KEY, NWS_USER_AGENT_CONTACT (optional)
