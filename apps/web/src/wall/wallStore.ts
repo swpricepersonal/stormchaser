@@ -5,7 +5,8 @@ import type { StationMeta } from '../stations/api';
 export type Tile =
   | { kind: 'event'; id: string; title: string }
   | { kind: 'cell'; id: string; eventId: string; title: string }
-  | { kind: 'station'; id: string; station: StationMeta; title: string };
+  | { kind: 'station'; id: string; station: StationMeta; title: string }
+  | { kind: 'webcam'; id: string; lat: number; lon: number; title: string };
 
 export const MAX_TILES = 12;
 const KEY = 'stormchaser.wall.v1';

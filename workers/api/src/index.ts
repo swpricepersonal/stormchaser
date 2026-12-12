@@ -1,5 +1,6 @@
 import { handleEvents, handleLightning } from './events';
 import { handleProxy, type ProxyEnv } from './proxy';
+import { handleWebcams } from './webcams';
 
 export interface Env extends ProxyEnv {
   DATA: R2Bucket;
@@ -59,6 +60,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
     case '/proxy':
       return handleProxy(request, env, ctx);
+
+    case '/webcams':
+      return handleWebcams(request, env, ctx);
 
     case '/status': {
       // Written by the ingest pipeline after each run (see ingest/).

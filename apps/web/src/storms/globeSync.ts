@@ -10,6 +10,7 @@ import {
 } from 'cesium';
 import { cellPositionAt } from '../layers/vector/cells';
 import { useClock } from '../time/clockStore';
+import { useWebcams } from '../webcams/webcamsStore';
 import { selectedCell, selectedEvent, useEvents } from './eventsStore';
 
 const CELL_VIEW_HEIGHT_M = 350_000;
@@ -25,6 +26,11 @@ export function attachStormInteraction(viewer: Viewer): () => void {
         { eventId: string; cellId: string } | undefined;
       if (sel) {
         useEvents.getState().select(sel.eventId, sel.cellId, false);
+        return;
+      }
+      const cam = e.properties.getValue(viewer.clock.currentTime)?.webcam as string | undefined;
+      if (cam) {
+        useWebcams.getState().open(cam);
         return;
       }
     }

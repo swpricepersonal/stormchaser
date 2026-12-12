@@ -132,3 +132,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.wt-cam {
+  display: grid;
+  place-items: center;
+}
+.wall-tile .windy-credit {
+  margin: 0;
+}

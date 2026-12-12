@@ -10,6 +10,9 @@ import { FlashRateChart } from '../ui/FlashRateChart';
 import { CHARTS, MiniChart } from '../ui/StationsSection';
 import { type Tile, tileKey, useWall } from './wallStore';
 import { useStationObs } from './useStationObs';
+import { CamImage, WindyCredit } from '../ui/WebcamsSection';
+import { useWebcamById } from './useWebcamById';
+import { ageText } from '../webcams/webcamsStore';
 import './Wall.css';
 
 function EventTile({ id }: { id: string }) {
@@ -85,10 +88,41 @@ function StationTile({ tile }: { tile: Extract<Tile, { kind: 'station' }> }) {
   );
 }
 
+function WebcamTile({ tile }: { tile: Extract<Tile, { kind: 'webcam' }> }) {
+  const { cam, state } = useWebcamById(tile.id, tile.lat, tile.lon);
+  if (!cam)
+    return (
+      <p className="empty">
+        {state === 'loading' ? 'Loading�' : 'Webcam not available right now.'}
+      </p>
+    );
+  return (
+    <>
+      <a
+        href={cam.page}
+        target="_blank"
+        rel="noreferrer"
+        title="Open this webcam on windy.com"
+        className="wt-cam"
+      >
+        <CamImage cam={cam} size="preview" onExpired={() => undefined} />
+      </a>
+      <span className="wt-sub mono">
+        {[cam.place, cam.updated && `image ${ageText(cam.updated)}`, 'live view']
+          .filter(Boolean)
+          .join(' � ')}
+      </span>
+      <WindyCredit />
+    </>
+  );
+}
+
 function TileView({ tile, index, count }: { tile: Tile; index: number; count: number }) {
   const key = tileKey(tile);
   const { unpin, move } = useWall.getState();
-  const kindLabel = { event: 'Storm', cell: 'Cell', station: 'Station' }[tile.kind];
+  const kindLabel = { event: 'Storm', cell: 'Cell', station: 'Station', webcam: 'Webcam' }[
+    tile.kind
+  ];
   return (
     <section className="wall-tile panel" aria-label={`${kindLabel}: ${tile.title}`}>
       <header className="wt-head">
@@ -108,6 +142,7 @@ function TileView({ tile, index, count }: { tile: Tile; index: number; count: nu
         {tile.kind === 'event' && <EventTile id={tile.id} />}
         {tile.kind === 'cell' && <CellTile id={tile.id} eventId={tile.eventId} />}
         {tile.kind === 'station' && <StationTile tile={tile} />}
+        {tile.kind === 'webcam' && <WebcamTile tile={tile} />}
       </div>
     </section>
   );
@@ -129,8 +164,8 @@ export function Wall() {
         <div className="wall-empty panel">
           <h2>Monitor wall</h2>
           <p>
-            Pin storms, cells and weather stations from the storm drawer (the <b>Pin</b> buttons) to
-            watch them side by side here. Webcams and live streams will join them. The wall follows
+            Pin storms, cells, weather stations and webcams from the storm drawer (the <b>Pin</b>{' '}
+            buttons) to watch them side by side here. Live streams will join them. The wall follows
             the time slider, in live and replay.
           </p>
         </div>

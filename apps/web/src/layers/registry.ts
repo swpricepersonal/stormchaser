@@ -5,6 +5,7 @@ import { cellsLayer } from './vector/cells';
 import { hazardLayers } from './vector/hazards';
 import { lightningLayer } from './vector/lightning';
 import { stationsLayer } from './vector/stations';
+import { webcamsLayer } from './vector/webcams';
 
 /**
  * Every map layer, bottom to top. Adding a layer = adding an entry here.
@@ -16,6 +17,7 @@ export const LAYERS: LayerDef[] = [
   ...hazardLayers,
   cellsLayer,
   stationsLayer,
+  webcamsLayer,
   lightningLayer,
 ];
 

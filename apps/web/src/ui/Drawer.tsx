@@ -14,10 +14,11 @@ import { AlertsList } from './AlertsSection';
 import { FlashRateChart } from './FlashRateChart';
 import { StationsList } from './StationsSection';
 import { PinButton } from '../wall/Wall';
+import { WebcamsList } from './WebcamsSection';
 import { useUi } from './uiStore';
 import './Drawer.css';
 
-const LATER_SECTIONS = ['Radar', 'Satellite', 'Webcams & streams', 'Expert'];
+const LATER_SECTIONS = ['Radar', 'Satellite', 'Streams', 'Expert'];
 
 function Section({
   title,
@@ -148,7 +149,7 @@ export function Drawer() {
         {!event ? (
           <p className="empty">
             Select a storm in Top storms or click a cell on the globe to see its score, cells and
-            stats here. Webcams and live streams arrive later in Phase 3.
+            stats here. Live streams arrive later in Phase 3.
           </p>
         ) : (
           <>
@@ -197,6 +198,9 @@ export function Drawer() {
             </Section>
             <Section title="Stations">
               <StationsList />
+            </Section>
+            <Section title="Webcams">
+              <WebcamsList />
             </Section>
             <ul className="drawer-sections">
               {LATER_SECTIONS.map((s) => (
