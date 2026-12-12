@@ -7,6 +7,7 @@ committed (8-12 MB each); tests download them on demand into ingest/.cache/.
     python -m uv run python -m stormchaser_ingest.fixtures [case-id ...]
 """
 
+import gzip
 import json
 import re
 import sys
@@ -16,6 +17,7 @@ from pathlib import Path
 import httpx
 
 from .http import client
+from .sources.cells import fetch_cells
 from .sources.reports import fetch_reports
 from .sources.warnings import fetch_warnings
 from .timeutil import iso, parse_valid_time
@@ -73,6 +75,15 @@ def record(case: dict, http: httpx.Client) -> dict:
     )
     reports = fetch_reports(http, start, end, case["states"])
     (out / "reports.json").write_text(json.dumps(reports, indent=1))
+    # Radar storm cells for peak ± 1 h around the case area (tracker tests, spike for Phase 2).
+    west, south, east, north = case["bbox"]
+    pad = 1.5
+    c_start, c_end = peak - timedelta(hours=1), peak + timedelta(hours=1)
+    cells = fetch_cells(http, c_start, c_end, (west - pad, south - pad, east + pad, north + pad))
+    payload = {"start": iso(c_start), "end": iso(c_end), "cells": cells}
+    (out / "cells.json.gz").write_bytes(
+        gzip.compress(json.dumps(payload, separators=(",", ":")).encode(), 9, mtime=0)
+    )
     radar = {r: nearest_volumes(http, r, peak) for r in case["radars"]}
     (out / "level2_manifest.json").write_text(json.dumps(radar, indent=2))
 
@@ -83,6 +94,7 @@ def record(case: dict, http: httpx.Client) -> dict:
         "reports": len(reports),
         "tornado_reports": sum(r["type"] == "TORNADO" for r in reports),
         "radars_with_data": [r for r, v in radar.items() if v],
+        "cell_observations": len(cells),
     }
 
 

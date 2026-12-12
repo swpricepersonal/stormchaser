@@ -411,3 +411,24 @@ Start **Phase 0**, tasks 0.1 → 0.7. The spikes (0.4–0.6) come first after sc
   Mercator.
 - **Entity `availability`** does the show/hide for vector layers: a layer fetches its whole window once and Cesium
   filters by the clock, so scrubbing and playback cost no requests.
+
+## 13. Phase 2 plan (started 2026-12-12)
+
+**Finding that changes 2.2:** IEM serves the NEXRAD storm attribute table (the parsed NST, hail, mesocyclone and TVS
+products) as GeoJSON for every US radar: `mesonet.agron.iastate.edu/geojson/nexrad_attr.geojson?valid=<ISO>` returns
+each radar's latest scan in the ~15 min before `valid` (no `valid` = live, ~2 min behind). It goes back to at least
+2011 and allows CORS. The raw Level III bucket only starts in mid-2024 and lacks TVS/hail files, so ingest uses IEM and
+skips Level III decoding entirely.
+
+Build order:
+1. **Cell attributes source** (`ingest/sources/cells.py`): fetch snapshots across a window, keep the region of
+   interest, normalise to observations (radar, storm id, time, position, motion, dBZ, top, VIL, hail, meso, TVS).
+2. **Tracker** (`ingest/tracking.py`, pure and unit-tested on the Moore case): per-radar tracks by storm id, then
+   stitch tracks from different radars that follow the same storm into one global cell. Stable cell ids carry over
+   between runs via the previous run's output.
+3. **Events + ranking**: cluster cells, warnings and reports (~300 km / 3 h), name by region and date, score with
+   a breakdown; merge `data/featured.json`.
+4. **Publish + API**: `live/events.json`, per-event detail and snapshots in R2 (D1 index), Worker routes `/events`,
+   `/events/:id`, `/events/:id/snapshots?t=`.
+5. **Front end**: Top storms list, cells and tracks on the globe, motion arrows, follow-cell, drawer Overview/Cells.
+6. **Case replay through the same pipeline** (backfill each library case into R2).
