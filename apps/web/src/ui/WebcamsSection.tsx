@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useClock } from '../time/clockStore';
 import { PinButton } from '../wall/Wall';
 import { type Webcam, WINDY_CREDIT } from '../webcams/api';
-import { ageText, useWebcams } from '../webcams/webcamsStore';
+import { useStations } from '../stations/stationsStore';
+import { compass } from '../storms/format';
+import { ageText, fromAnchor, useWebcams } from '../webcams/webcamsStore';
 import './WebcamsSection.css';
 
 /** Required by Windy's terms next to any webcam images. */
@@ -64,15 +66,21 @@ export const camTile = (c: Webcam) => ({
   lon: c.lon,
 });
 
+const FIRST = 12;
+
 export function WebcamsList() {
   const { webcams, state } = useWebcams();
+  const anchor = useStations((s) => s.anchor);
   const replay = useClock((s) => s.mode !== 'live');
+  const [all, setAll] = useState(false);
   if (state === 'unavailable')
     return <p className="empty">Webcams are not set up on the server yet.</p>;
   if (state === 'error')
-    return <p className="empty">The webcam service is not responding. Retrying…</p>;
-  if (state === 'loading' && !webcams.length) return <p className="empty">Looking for webcams…</p>;
+    return <p className="empty">The webcam service is not responding. Retrying�</p>;
+  if (state === 'loading' && !webcams.length) return <p className="empty">Looking for webcams�</p>;
   if (!webcams.length) return <p className="empty">No public webcams near this storm.</p>;
+  const sorted = fromAnchor(webcams, anchor);
+  const shown = all ? sorted : sorted.slice(0, FIRST);
   return (
     <>
       {replay && (
@@ -80,8 +88,9 @@ export function WebcamsList() {
           Webcams show the view now, not at the replay time. Each timelapse covers the last day.
         </p>
       )}
+      {anchor && <p className="cam-note">Distance and direction from {anchor.label}.</p>}
       <div className="cam-grid">
-        {webcams.map((c) => (
+        {shown.map((c) => (
           <button
             key={c.id}
             className="cam-card"
@@ -91,11 +100,17 @@ export function WebcamsList() {
             <CamImage cam={c} size="thumb" />
             <span className="cam-title">{c.title}</span>
             <span className="cam-meta mono">
-              {Math.round(c.km)} km{c.updated ? ` · ${ageText(c.updated)}` : ''}
+              {Math.round(c.distKm)} km{c.bearing !== null ? ` ${compass(c.bearing)}` : ''}
+              {c.updated ? ` � ${ageText(c.updated)}` : ''}
             </span>
           </button>
         ))}
       </div>
+      {sorted.length > FIRST && (
+        <button className="pin-btn cam-more" onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : `Show all ${sorted.length}`}
+        </button>
+      )}
       <WindyCredit />
     </>
   );

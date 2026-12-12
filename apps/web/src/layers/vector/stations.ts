@@ -16,6 +16,7 @@ import { barbCanvas } from '../../stations/barbs';
 import { obAt, type StationView, useStations } from '../../stations/stationsStore';
 import { compass } from '../../storms/format';
 import type { LayerContext, LayerDef, LayerInstance } from '../types';
+import { enableClustering } from './clusters';
 
 export const STATION_COLOR = '#e8f1f8';
 
@@ -42,6 +43,7 @@ export function obLine(s: StationView, t: number): string[] {
 function create(ctx: LayerContext): LayerInstance {
   const ds = new CustomDataSource('stations');
   void ctx.viewer.dataSources.add(ds);
+  const offCluster = enableClustering(ds, STATION_COLOR, 'stations');
   const clockMs = (time: JulianDate) => JulianDate.toDate(time).getTime();
 
   const draw = () => {
@@ -66,7 +68,7 @@ function create(ctx: LayerContext): LayerInstance {
               (time) => ({
                 title: `${s.id} · ${s.name}`,
                 color: STATION_COLOR,
-                lines: obLine(s, clockMs(time!)),
+                lines: [...obLine(s, clockMs(time!)), 'click for charts'],
               }),
               false,
             ),
@@ -127,6 +129,7 @@ function create(ctx: LayerContext): LayerInstance {
     setOpacity: () => {},
     destroy: () => {
       unsub();
+      offCluster();
       void ctx.viewer.dataSources.remove(ds, true);
     },
   };

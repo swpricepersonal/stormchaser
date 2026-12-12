@@ -13,6 +13,7 @@ export function HoverCard() {
     >
       {items.slice(0, 4).map((t, i) => (
         <div key={i} className="hc-item" style={{ borderColor: t.color }}>
+          {t.image && <img className="hc-img" src={t.image} alt="" referrerPolicy="no-referrer" />}
           <div className="hc-title">{t.title}</div>
           {t.lines.map((l, j) => (
             <div key={j} className="hc-line">

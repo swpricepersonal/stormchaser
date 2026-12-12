@@ -20,6 +20,8 @@ import { caseById } from '../time/cases';
 import { useClock } from '../time/clockStore';
 import { attachStormInteraction } from '../storms/globeSync';
 import { useHover } from './hoverStore';
+import { clusterTooltip } from './clusterTooltip';
+import { isClusterPick } from '../layers/vector/clusters';
 import { baseImagery, nightLights } from './imagery';
 import './GlobeView.css';
 
@@ -90,6 +92,14 @@ export function GlobeView() {
         const seen = new Set<string>();
         const items: Tooltip[] = [];
         for (const p of picks) {
+          if (isClusterPick(p?.id)) {
+            const k = `cluster-${p.id.kind}`;
+            if (!seen.has(k)) {
+              seen.add(k);
+              items.push(clusterTooltip(p.id));
+            }
+            continue;
+          }
           const e = p?.id;
           if (!(e instanceof Entity) || !e.properties) continue;
           const tip = e.properties.getValue(viewer.clock.currentTime)?.tooltip as

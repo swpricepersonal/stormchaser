@@ -1,6 +1,7 @@
 import { Cartesian3, CustomDataSource, Entity, VerticalOrigin } from 'cesium';
 import { ageText, useWebcams } from '../../webcams/webcamsStore';
 import type { LayerContext, LayerDef, LayerInstance } from '../types';
+import { enableClustering } from './clusters';
 
 export const WEBCAM_COLOR = '#9be7c4';
 
@@ -34,6 +35,7 @@ function cameraIcon(): HTMLCanvasElement {
 function create(ctx: LayerContext): LayerInstance {
   const ds = new CustomDataSource('webcams');
   void ctx.viewer.dataSources.add(ds);
+  const offCluster = enableClustering(ds, WEBCAM_COLOR, 'webcams');
 
   const draw = () => {
     const { webcams, state } = useWebcams.getState();
@@ -48,12 +50,10 @@ function create(ctx: LayerContext): LayerInstance {
             layerItem: `cam-${w.id}`,
             webcam: w.id,
             tooltip: {
+              image: w.thumb ?? undefined,
               title: w.title,
               color: WEBCAM_COLOR,
-              lines: [
-                [w.place, `${Math.round(w.km)} km from storm centre`].filter(Boolean).join(' · '),
-                `image ${ageText(w.updated) || 'time unknown'} · click to view`,
-              ],
+              lines: [w.place, `image ${ageText(w.updated) || 'time unknown'} · click to view`],
             },
           },
           billboard: {
@@ -96,6 +96,7 @@ function create(ctx: LayerContext): LayerInstance {
     setOpacity: () => {},
     destroy: () => {
       unsub();
+      offCluster();
       void ctx.viewer.dataSources.remove(ds, true);
     },
   };

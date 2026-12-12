@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { distanceKm } from '../stations/geo';
+import { bearingDeg, distanceKm } from '../stations/geo';
 import { selectedEvent, useEvents } from '../storms/eventsStore';
 import { MINUTE } from '../time/timeUtils';
 import { fetchWebcams, type Webcam, WebcamsUnavailable } from './api';
@@ -8,7 +8,8 @@ import { fetchWebcams, type Webcam, WebcamsUnavailable } from './api';
 export const REFRESH_MS = 8 * MINUTE;
 export const MIN_RADIUS_KM = 40;
 export const MAX_RADIUS_KM = 250;
-export const MAX_SHOWN = 24;
+/** Windy returns at most 50 per request; all go on the globe (clustered). */
+export const MAX_SHOWN = 50;
 
 interface WebcamsState {
   anchor: { lat: number; lon: number; radius: number; eventId: string } | null;
@@ -72,8 +73,11 @@ export function startWebcamsSync(): () => void {
     try {
       const r = await fetchWebcams(c.lat, c.lon, c.radius, my.signal);
       if (my.signal.aborted) return;
+      const webcams = r.webcams.slice(0, MAX_SHOWN);
+      // Warm the browser cache so hover cards show thumbnails at once (Windy's first load is slow).
+      for (const w of webcams) if (w.thumb) new Image().src = w.thumb;
       useWebcams.setState({
-        webcams: r.webcams.slice(0, MAX_SHOWN),
+        webcams,
         state: 'ready',
         issued: Date.parse(r.issued) || Date.now(),
       });
@@ -118,4 +122,19 @@ export function ageText(iso: string | null, now = Date.now()): string {
   if (min < 90) return `${min} min ago`;
   const h = Math.round(min / 60);
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+}
+
+/** Distance and bearing of each webcam from a point (the selected cell, else the storm centre). */
+export function fromAnchor<T extends { lat: number; lon: number; km: number }>(
+  cams: T[],
+  anchor: { lat: number; lon: number } | null,
+): (T & { distKm: number; bearing: number | null })[] {
+  if (!anchor) return cams.map((c) => ({ ...c, distKm: c.km, bearing: null }));
+  return cams
+    .map((c) => ({
+      ...c,
+      distKm: distanceKm(anchor.lat, anchor.lon, c.lat, c.lon),
+      bearing: bearingDeg(anchor.lat, anchor.lon, c.lat, c.lon),
+    }))
+    .sort((a, b) => a.distKm - b.distKm);
 }

@@ -18,6 +18,8 @@ export interface Tooltip {
   title: string;
   color: string;
   lines: string[];
+  /** Optional small image (webcam thumbnail). */
+  image?: string;
 }
 
 export interface VectorItem {

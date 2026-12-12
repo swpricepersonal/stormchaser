@@ -1,4 +1,5 @@
 import {
+  BoundingSphere,
   Cartesian2,
   Cartesian3,
   Cartographic,
@@ -10,6 +11,9 @@ import {
 } from 'cesium';
 import { cellPositionAt } from '../layers/vector/cells';
 import { useClock } from '../time/clockStore';
+import { isClusterPick } from '../layers/vector/clusters';
+import { useStations } from '../stations/stationsStore';
+import { useUi } from '../ui/uiStore';
 import { useWebcams } from '../webcams/webcamsStore';
 import { selectedCell, selectedEvent, useEvents } from './eventsStore';
 
@@ -20,12 +24,30 @@ export function attachStormInteraction(viewer: Viewer): () => void {
   const handler = new ScreenSpaceEventHandler(viewer.scene.canvas);
   handler.setInputAction((m: { position: Cartesian2 }) => {
     for (const p of viewer.scene.drillPick(m.position, 4)) {
+      if (isClusterPick(p?.id)) {
+        // Zoom to the cluster's pins (they split apart once there's room).
+        const pts = p.id.entities
+          .map((x: Entity) => x.position?.getValue(viewer.clock.currentTime))
+          .filter((x: Cartesian3 | undefined): x is Cartesian3 => !!x);
+        if (pts.length) {
+          const sphere = BoundingSphere.fromPoints(pts);
+          sphere.radius = Math.max(sphere.radius, 8_000);
+          viewer.camera.flyToBoundingSphere(sphere, { duration: 1.2 });
+        }
+        return;
+      }
       const e = p?.id;
       if (!(e instanceof Entity) || !e.properties) continue;
       const sel = e.properties.getValue(viewer.clock.currentTime)?.select as
         { eventId: string; cellId: string } | undefined;
       if (sel) {
         useEvents.getState().select(sel.eventId, sel.cellId, false);
+        return;
+      }
+      const stn = e.properties.getValue(viewer.clock.currentTime)?.station as string | undefined;
+      if (stn) {
+        useStations.getState().setOpen(stn);
+        if (!useUi.getState().drawerOpen) useUi.getState().toggleDrawer();
         return;
       }
       const cam = e.properties.getValue(viewer.clock.currentTime)?.webcam as string | undefined;

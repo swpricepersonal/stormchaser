@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { barbCanvas } from '../stations/barbs';
 import type { Ob } from '../stations/api';
 import { HISTORY, obAt, type StationView, useStations } from '../stations/stationsStore';
@@ -108,8 +109,13 @@ export function MiniChart({ obs, t, series }: { obs: Ob[]; t: number; series: Se
 function StationRow({ s, t, open }: { s: StationView; t: number; open: boolean }) {
   const o = obAt(s.obs, t);
   const barb = barbCanvas(o?.sknt, o ? '#e8f1f8' : '#6b7c8c').toDataURL();
+  const ref = useRef<HTMLLIElement>(null);
+  // Bring the row into view when it opens (also when opened from a globe pin).
+  useEffect(() => {
+    if (open) ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [open]);
   return (
-    <li className={`stn-row${open ? ' open' : ''}`}>
+    <li ref={ref} className={`stn-row${open ? ' open' : ''}`}>
       <button
         className="stn-head"
         aria-expanded={open}
