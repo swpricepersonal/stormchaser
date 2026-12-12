@@ -341,3 +341,81 @@
   font-size: 10.5px;
   color: var(--accent);
 }
+.stn-anchor {
+  margin: 0 0 6px;
+}
+.stn-list {
+  list-style: none;
+  margin: 0 -6px;
+  padding: 0;
+  display: grid;
+  gap: 1px;
+}
+.stn-head {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.stn-head:hover,
+.stn-row.open .stn-head {
+  background: rgba(255, 255, 255, 0.04);
+}
+.stn-main {
+  display: grid;
+  min-width: 0;
+}
+.stn-name {
+  font-size: 11.5px;
+  text-transform: capitalize;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stn-meta {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.stn-wx {
+  font-size: 10px;
+  color: var(--amber);
+}
+.stn-charts {
+  padding: 4px 6px 8px;
+  display: grid;
+  gap: 6px;
+}
+.mini-chart {
+  margin: 0;
+}
+.mini-chart figcaption,
+.empty-chart {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.mini-chart svg {
+  display: block;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 4px;
+}
+.mini-chart .axis {
+  font:
+    9px 'JetBrains Mono',
+    monospace;
+  fill: #56687a;
+}
+.stn-raw {
+  margin: 0;
+  font-size: 9.5px;
+  color: #8aa0b3;
+  word-break: break-word;
+}

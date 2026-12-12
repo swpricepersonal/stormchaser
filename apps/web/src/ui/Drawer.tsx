@@ -11,10 +11,11 @@ import {
 import type { Cell, StormEvent } from '../storms/types';
 import { hhmmZ } from '../time/timeUtils';
 import { AlertsList } from './AlertsSection';
+import { StationsList } from './StationsSection';
 import { useUi } from './uiStore';
 import './Drawer.css';
 
-const LATER_SECTIONS = ['Radar', 'Satellite', 'Sources', 'Expert'];
+const LATER_SECTIONS = ['Radar', 'Satellite', 'Webcams & streams', 'Expert'];
 
 function Section({
   title,
@@ -174,6 +175,9 @@ export function Drawer() {
             </Section>
             <Section title="Alerts" count={event.alerts?.length ?? 0}>
               <AlertsList alerts={event.alerts ?? []} />
+            </Section>
+            <Section title="Stations">
+              <StationsList />
             </Section>
             <ul className="drawer-sections">
               {LATER_SECTIONS.map((s) => (

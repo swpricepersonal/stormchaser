@@ -3,6 +3,7 @@ import { radarLayer } from './imagery/radar';
 import type { LayerDef, LayerGroup } from './types';
 import { cellsLayer } from './vector/cells';
 import { hazardLayers } from './vector/hazards';
+import { stationsLayer } from './vector/stations';
 
 /**
  * Every map layer, bottom to top. Adding a layer = adding an entry here.
@@ -13,9 +14,16 @@ export const LAYERS: LayerDef[] = [
   radarLayer,
   ...hazardLayers,
   cellsLayer,
+  stationsLayer,
 ];
 
-export const GROUP_ORDER: LayerGroup[] = ['Hazards', 'Radar', 'Satellite', 'Outlooks'];
+export const GROUP_ORDER: LayerGroup[] = [
+  'Hazards',
+  'Radar',
+  'Observations',
+  'Satellite',
+  'Outlooks',
+];
 
 export const layerDefaults = () =>
   Object.fromEntries(LAYERS.map((l) => [l.id, { on: l.defaultOn, opacity: l.defaultOpacity }]));

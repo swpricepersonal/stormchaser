@@ -443,3 +443,13 @@ Build order:
 | 4. History + API | ✅ Done | Every run is kept at `runs/YYYYMMDD/HHMMZ.json` with a day index (`index/YYYYMMDD.json`, scores per run). Worker: `GET /events[?t=]`, `/events/:id[?t=]`, `/events/:id/history?from=&to=`. Uses R2 only; D1 is not needed yet. |
 | 5. Front end | ✅ Done | Top storms list, storm drawer (score breakdown, stats, cells), **Storm cells** layer (position, path, 30-min projection, colour by threat over the last 15 min of scans), click to select, fly-to, Follow cell. Replay shows the run in force at the clock time (runs are 10 min apart). |
 | 6. Case backfill | ✅ Done | `stormchaser-ingest --case <id>` (or `--from/--to`) runs every 10 min over a window in order; the **Backfill cases** workflow runs all five cases in parallel. Ids carry across midnight UTC. |
+
+## 14. Phase 3 progress (started 2026-12-12)
+
+| Step | Status | Notes |
+|---|---|---|
+| 3.1 Drawer: Overview, Cells, Alerts | ✅ Done | Ingest attaches an `alerts` summary per event (office, areas, times, impact tags, level, full-text link). Active warnings first, expired dimmed. |
+| 3.2 Stations | ✅ Done | IEM ASOS, browser-side (CORS): the 10 stations nearest the selected cell (or event centre) within 200 km, from the event's states. Globe: wind barbs + temperature at the clock time. Drawer: latest reading, distance/bearing, 3-h charts (temp/dew, wind/gust, pressure) and the raw METAR. Small SVG charts instead of uPlot. NDBC buoys not yet added. |
+| 3.3–3.8 | ⏳ Next | Lightning (GLM), source pins, webcams (needs a Windy key), streams (needs a YouTube key), monitor wall, PWA. |
+
+Known issue: single-linkage clustering can chain storms across several states (e.g. the Moore event also takes in Kansas and Missouri warnings). Tune `LINK_KM` / require overlap in time before the MVP.

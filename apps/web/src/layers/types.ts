@@ -1,7 +1,7 @@
 import type { Viewer } from 'cesium';
 import type { ClockMode } from '../time/clockStore';
 
-export type LayerGroup = 'Satellite' | 'Radar' | 'Hazards' | 'Outlooks' | 'Base';
+export type LayerGroup = 'Satellite' | 'Radar' | 'Hazards' | 'Observations' | 'Outlooks' | 'Base';
 
 export interface TimeState {
   mode: ClockMode;
