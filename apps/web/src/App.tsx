@@ -3,6 +3,7 @@ import { GlobeView } from './globe/GlobeView';
 import { useLayers } from './layers/layerStore';
 import { layerDefaults, layerExclusive } from './layers/registry';
 import { useClockDriver } from './time/useClockDriver';
+import { startEventsSync } from './storms/eventsStore';
 import { applyUrl, syncUrl } from './time/urlState';
 import { Drawer } from './ui/Drawer';
 import { HoverCard } from './ui/HoverCard';
@@ -20,6 +21,7 @@ export function App() {
   useClockDriver();
   useKeyboard();
   useEffect(() => syncUrl(), []);
+  useEffect(() => startEventsSync(), []);
   return (
     <div className="app">
       <GlobeView />

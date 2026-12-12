@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLayers } from '../layers/layerStore';
 import { GROUP_ORDER, LAYERS } from '../layers/registry';
 import type { LayerDef } from '../layers/types';
+import { TopStorms } from './TopStorms';
 import { useUi } from './uiStore';
 import './LeftRail.css';
 
@@ -60,12 +61,7 @@ export function LeftRail() {
         >
           Top storms <span aria-hidden>{stormsOpen ? '–' : '+'}</span>
         </button>
-        {stormsOpen && (
-          <p className="empty">
-            Storm tracking and ranking arrive in Phase 2. Until then, open the <b>Case library</b>{' '}
-            to replay a historic outbreak.
-          </p>
-        )}
+        {stormsOpen && <TopStorms />}
       </section>
       <section className="rail-section layers">
         <h2 className="rail-head static">Layers</h2>

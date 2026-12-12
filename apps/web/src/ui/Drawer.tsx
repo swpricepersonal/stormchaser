@@ -1,11 +1,127 @@
+import { useState } from 'react';
+import { selectedEvent, useEvents } from '../storms/eventsStore';
+import {
+  BREAKDOWN_LABELS,
+  CELL_COLORS,
+  cellThreat,
+  motionText,
+  pct,
+  THREAT_LABEL,
+} from '../storms/format';
+import type { Cell, StormEvent } from '../storms/types';
+import { hhmmZ } from '../time/timeUtils';
 import { useUi } from './uiStore';
 import './Drawer.css';
 
-const SECTIONS = ['Overview', 'Cells', 'Radar', 'Satellite', 'Sources', 'Alerts', 'Expert'];
+const LATER_SECTIONS = ['Radar', 'Satellite', 'Sources', 'Alerts', 'Expert'];
 
-/** Storm drawer (right side on desktop, bottom sheet on mobile). Filled in Phases 2–3. */
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className="dr-section">
+      <button className="dr-section-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{title}</span>
+        {count !== undefined && <span className="mono dr-count">{count}</span>}
+        <span aria-hidden className="dr-caret">
+          {open ? '–' : '+'}
+        </span>
+      </button>
+      {open && <div className="dr-section-body">{children}</div>}
+    </section>
+  );
+}
+
+function Overview({ e }: { e: StormEvent }) {
+  const s = e.stats;
+  const stats: [string, string | number][] = [
+    ['Cells', s?.cells ?? 0],
+    ['Rotating', s?.rotating_cells ?? 0],
+    ['Warnings', s?.warnings ?? 0],
+    ['Tornado warn.', s?.tornado_warnings ?? 0],
+    ['Tornado rpts', s?.tornado_reports ?? 0],
+    ['Hail / wind rpts', `${s?.hail_reports ?? 0} / ${s?.wind_reports ?? 0}`],
+    ['Max hail', `${(s?.max_hail_in ?? 0).toFixed(2)} in`],
+    ['Max dBZ', s?.max_dbz ?? '–'],
+  ];
+  return (
+    <>
+      {e.curator_note && <p className="curator">{e.curator_note}</p>}
+      <div className="breakdown">
+        {Object.entries(e.score_breakdown ?? {}).map(([k, v]) => (
+          <div key={k} className="bd-row">
+            <span>{BREAKDOWN_LABELS[k] ?? k}</span>
+            <span className="bd-bar">
+              <span style={{ width: `${pct(v)}%` }} />
+            </span>
+            <span className="mono">{pct(v)}</span>
+          </div>
+        ))}
+      </div>
+      <dl className="stat-grid">
+        {stats.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd className="mono">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="dr-foot mono">
+        {e.states?.join(', ')} · {hhmmZ(Date.parse(e.start))}–
+        {e.end ? hhmmZ(Date.parse(e.end)) : 'now'} · {e.status}
+      </p>
+    </>
+  );
+}
+
+function CellRow({ c, eventId, selected }: { c: Cell; eventId: string; selected: boolean }) {
+  const threat = cellThreat(c);
+  const last = c.track.at(-1);
+  const sm = c.summary;
+  return (
+    <li>
+      <button
+        className={`cell-row${selected ? ' selected' : ''}`}
+        onClick={() => useEvents.getState().select(eventId, selected ? null : c.id)}
+      >
+        <span
+          className="cell-swatch"
+          style={{ background: CELL_COLORS[threat] }}
+          title={THREAT_LABEL[threat]}
+        />
+        <span className="cell-main">
+          <span className="cell-id mono">{c.id}</span>
+          <span className="cell-meta mono">
+            {motionText(last)} · {sm?.max_dbz ?? '–'} dBZ
+            {sm?.max_hail_in ? ` · ${sm.max_hail_in.toFixed(2)}″` : ''}
+          </span>
+        </span>
+        <span className="cell-flags mono">
+          {sm?.tvs_steps ? <span className="flag tvs">TVS×{sm.tvs_steps}</span> : null}
+          {sm?.strong_meso_steps ? (
+            <span className="flag meso">M×{sm.strong_meso_steps}</span>
+          ) : null}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Storm drawer (right side on desktop, bottom sheet on phones). */
 export function Drawer() {
   const open = useUi((s) => s.drawerOpen);
+  const event = useEvents(selectedEvent);
+  const selectedId = useEvents((s) => s.selectedEventId);
+  const selectedCellId = useEvents((s) => s.selectedCellId);
+  const following = useEvents((s) => s.following);
+  const cells = event?.cells ?? [];
   return (
     <aside className={`drawer panel${open ? ' open' : ''}`} aria-label="Storm details">
       <button
@@ -14,24 +130,57 @@ export function Drawer() {
         onClick={() => useUi.getState().toggleDrawer()}
       >
         <span className="grabber" aria-hidden />
-        <span className="drawer-title">No storm selected</span>
+        <span className="drawer-title">
+          {event ? event.name : selectedId ? 'Storm not active at this time' : 'No storm selected'}
+        </span>
+        {event && <span className="drawer-score mono">{pct(event.score)}</span>}
         <span className="drawer-toggle" aria-hidden>
           {open ? '›' : '‹'}
         </span>
       </button>
       <div className="drawer-body">
-        <p className="empty">
-          Select a storm on the globe or in Top storms to see its cells, radar, satellite loop,
-          webcams, live streams, stations and alerts here.
-        </p>
-        <ul className="drawer-sections">
-          {SECTIONS.map((s) => (
-            <li key={s}>
-              <span>{s}</span>
-              <span className="mono soon">—</span>
-            </li>
-          ))}
-        </ul>
+        {!event ? (
+          <p className="empty">
+            Select a storm in Top storms or click a cell on the globe to see its score, cells and
+            stats here. Radar, satellite, webcams, streams and stations arrive in Phase 3.
+          </p>
+        ) : (
+          <>
+            <Section title="Overview">
+              <Overview e={event} />
+            </Section>
+            <Section title="Cells" count={cells.length}>
+              {selectedCellId && (
+                <div className="follow-bar">
+                  <span className="mono">{selectedCellId}</span>
+                  <button
+                    className={`follow-btn${following ? ' on' : ''}`}
+                    aria-pressed={following}
+                    onClick={() => useEvents.getState().setFollowing(!following)}
+                  >
+                    {following ? 'Following' : 'Follow cell'}
+                  </button>
+                </div>
+              )}
+              <ul className="cell-list">
+                {cells.slice(0, 25).map((c) => (
+                  <CellRow key={c.id} c={c} eventId={event.id} selected={c.id === selectedCellId} />
+                ))}
+              </ul>
+              {cells.length > 25 && (
+                <p className="dr-foot mono">+{cells.length - 25} weaker cells</p>
+              )}
+            </Section>
+            <ul className="drawer-sections">
+              {LATER_SECTIONS.map((s) => (
+                <li key={s}>
+                  <span>{s}</span>
+                  <span className="mono soon">Phase 3</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </aside>
   );

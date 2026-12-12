@@ -1,13 +1,19 @@
 import { GIBS_PRODUCTS, gibsLayer } from './imagery/gibs';
 import { radarLayer } from './imagery/radar';
 import type { LayerDef, LayerGroup } from './types';
+import { cellsLayer } from './vector/cells';
 import { hazardLayers } from './vector/hazards';
 
 /**
  * Every map layer, bottom to top. Adding a layer = adding an entry here.
  * Array order is draw order (imagery z, and the order of the layer panel within a group).
  */
-export const LAYERS: LayerDef[] = [...GIBS_PRODUCTS.map(gibsLayer), radarLayer, ...hazardLayers];
+export const LAYERS: LayerDef[] = [
+  ...GIBS_PRODUCTS.map(gibsLayer),
+  radarLayer,
+  ...hazardLayers,
+  cellsLayer,
+];
 
 export const GROUP_ORDER: LayerGroup[] = ['Hazards', 'Radar', 'Satellite', 'Outlooks'];
 

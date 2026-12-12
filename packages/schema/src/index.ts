@@ -12,4 +12,6 @@ export type {
   BBox,
   IsoTime,
   ScoreBreakdown,
+  EventStats,
+  CellSummary,
 } from './generated';

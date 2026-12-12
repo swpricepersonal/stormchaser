@@ -80,6 +80,10 @@
   .drawer-toggle {
     display: none;
   }
+  /* The scrubber floats over the bottom of the sheet: leave room to scroll past it. */
+  .drawer .drawer-body {
+    padding-bottom: 140px;
+  }
   .grabber {
     display: block;
     position: absolute;
@@ -98,4 +102,180 @@
   .drawer:not(.open) .drawer-title {
     visibility: visible;
   }
+}
+.drawer-score {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.dr-section {
+  border-top: 1px solid var(--hairline);
+}
+.dr-section:first-child {
+  border-top: 0;
+}
+.dr-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.dr-count {
+  font-size: 10px;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.dr-caret {
+  margin-left: auto;
+}
+.dr-section-body {
+  padding-bottom: 12px;
+}
+.curator {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--amber);
+  background: rgba(255, 176, 32, 0.08);
+  font-size: 12px;
+}
+.breakdown {
+  display: grid;
+  gap: 5px;
+}
+.bd-row {
+  display: grid;
+  grid-template-columns: 70px 1fr 26px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.bd-row .mono {
+  text-align: right;
+  color: var(--text);
+}
+.bd-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: #1a2531;
+  overflow: hidden;
+}
+.bd-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin: 14px 0 0;
+}
+.stat-grid dt {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.stat-grid dd {
+  margin: 1px 0 0;
+  font-size: 14px;
+}
+.dr-foot {
+  margin: 10px 0 0;
+  font-size: 10px;
+  color: #56687a;
+}
+.cell-list {
+  list-style: none;
+  margin: 0 -6px;
+  padding: 0;
+  display: grid;
+  gap: 1px;
+}
+.cell-row {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.cell-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.cell-row.selected {
+  border-color: var(--accent-dim);
+  background: var(--accent-dim);
+}
+.cell-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.cell-main {
+  display: grid;
+  min-width: 0;
+}
+.cell-id {
+  font-size: 11.5px;
+}
+.cell-meta {
+  font-size: 10px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cell-flags {
+  display: flex;
+  gap: 4px;
+}
+.flag {
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 9.5px;
+}
+.flag.tvs {
+  color: #fff;
+  background: rgba(255, 42, 42, 0.55);
+}
+.flag.meso {
+  color: #06080b;
+  background: rgba(255, 176, 32, 0.85);
+}
+.follow-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+.follow-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 999px;
+  background: none;
+  font-size: 11px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.follow-btn.on {
+  background: var(--accent);
+  color: #06080b;
 }

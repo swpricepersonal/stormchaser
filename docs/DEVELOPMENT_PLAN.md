@@ -440,4 +440,6 @@ Build order:
 | 2. Tracker | ✅ Done | Scan-by-scan association across radars; matches the Moore and Mayfield tornado paths. Only observations within 120 nm of their radar are used. Mesocyclone ranks 1–4 are treated as weak (NWS convention: 5+ is a mesocyclone). |
 | 3. Events + ranking | ✅ Done | `events.py`: single-linkage clustering (150 km / 3 h), warnings and reports attached within 60 km / 45 min of a cell track, score = 0.30 warnings + 0.25 rotation + 0.20 reports + 0.15 breadth + 0.10 hail, named by region and date. `data/featured.json` pins, renames and annotates. Lightning joins the score in Phase 3. |
 | Ingest job | ✅ Done | Each run tracks 90 min of national cells (ids carried over in `state.json`) and publishes `events.json`; ~5 s live, ~9 s for a busy archive time. |
-| 4–6 | ⏳ Next | API routes and snapshots, front end, case backfill. |
+| 4. History + API | ✅ Done | Every run is kept at `runs/YYYYMMDD/HHMMZ.json` with a day index (`index/YYYYMMDD.json`, scores per run). Worker: `GET /events[?t=]`, `/events/:id[?t=]`, `/events/:id/history?from=&to=`. Uses R2 only; D1 is not needed yet. |
+| 5. Front end | ✅ Done | Top storms list, storm drawer (score breakdown, stats, cells), **Storm cells** layer (position, path, 30-min projection, colour by threat over the last 15 min of scans), click to select, fly-to, Follow cell. Replay shows the run in force at the clock time (runs are 10 min apart). |
+| 6. Case backfill | ⏳ Next | Run the pipeline over each library case's window so replays show storms (verified locally for Moore 19:30–21:00Z). |

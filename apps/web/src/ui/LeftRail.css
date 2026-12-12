@@ -159,3 +159,92 @@ kbd {
     transform: translateY(calc(-100% - 80px));
   }
 }
+.storm-list {
+  list-style: none;
+  margin: 8px -6px 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.storm-item {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.storm-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.storm-item.selected {
+  border-color: var(--accent-dim);
+  background: var(--accent-dim);
+}
+.storm-rank {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.storm-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.storm-name {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.star {
+  color: var(--amber);
+}
+.storm-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.st-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #56687a;
+}
+.st-dot.active {
+  background: var(--hz-tornado);
+  box-shadow: 0 0 6px var(--hz-tornado);
+}
+.st-dot.decaying {
+  background: var(--amber);
+}
+.score-bar {
+  height: 2px;
+  border-radius: 1px;
+  background: #1a2531;
+  overflow: hidden;
+}
+.score-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--hz-tornado));
+}
+.storm-score {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.storm-asof {
+  margin: 6px 0 0;
+  font-size: 9.5px;
+  color: #56687a;
+}
+.empty.error {
+  color: #ff8080;
+}

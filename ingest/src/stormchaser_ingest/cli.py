@@ -28,6 +28,41 @@ FEATURED = Path(__file__).resolve().parents[3] / "data" / "featured.json"
 # Cells are tracked over this much history each run (ids carry over via state.json).
 CELL_WINDOW = timedelta(minutes=90)
 REPORT_WINDOW = timedelta(hours=6)
+# A run's state seeds the next one if it is at most this much older (replay backfills).
+STATE_MAX_AGE = timedelta(minutes=30)
+INDEX_MAX_RUNS = 24 * 60  # one per minute at most
+
+
+def run_keys(valid_time: datetime) -> tuple[str, str, str]:
+    """R2 keys for one run: events, state, and the day index it is listed in."""
+    day, hhmm = f"{valid_time:%Y%m%d}", f"{valid_time:%H%M}"
+    return f"runs/{day}/{hhmm}Z.json", f"runs/{day}/{hhmm}Z.state.json", f"index/{day}.json"
+
+
+def add_to_index(index: dict | None, valid_time: datetime, events: list[dict]) -> dict:
+    """Day index: one entry per run, sorted, with each event's score for history charts."""
+    runs = [r for r in (index or {}).get("runs", []) if r["t"] != iso(valid_time)]
+    runs.append(
+        {
+            "t": iso(valid_time),
+            "key": run_keys(valid_time)[0],
+            "events": [[e["id"], e["score"], e["status"]] for e in events],
+        }
+    )
+    runs.sort(key=lambda r: r["t"])
+    return {"runs": runs[-INDEX_MAX_RUNS:]}
+
+
+def previous_state(pub: Publisher, valid_time: datetime, live: bool) -> dict:
+    if live:
+        return pub.get_json("live/state.json") or {}
+    # Replay/backfill: the latest earlier run of the same day, if recent enough.
+    index = pub.get_json(run_keys(valid_time)[2]) or {}
+    earlier = [r for r in index.get("runs", []) if r["t"] < iso(valid_time)]
+    if not earlier or valid_time - parse_valid_time(earlier[-1]["t"]) > STATE_MAX_AGE:
+        return {}
+    return pub.get_json(earlier[-1]["key"].replace(".json", ".state.json")) or {}
+
 
 DRIFT_LOG_KEY = "ops/cron-drift.json"
 DRIFT_LOG_MAX = 1000
@@ -98,9 +133,9 @@ def load_featured() -> list[dict]:
 def run(valid_time: datetime) -> dict:
     pub = Publisher()
     started = datetime.now(UTC)
+    valid_time = valid_time.replace(second=0, microsecond=0)
     live = is_live(valid_time)
-    prefix = "live" if live else f"replay/{valid_time:%Y%m%dT%H%MZ}"
-    state = pub.get_json(f"{prefix}/state.json") or {}
+    state = previous_state(pub, valid_time, live)
     h = _Health(started)
 
     with client() as http:
@@ -135,22 +170,23 @@ def run(valid_time: datetime) -> dict:
     )
     h.timings["tracking"] = round((time.perf_counter() - t0) * 1000)
 
-    size = pub.put_json(
-        f"{prefix}/warnings.json", {"valid_time": iso(valid_time), "warnings": warnings}
-    )
-    size += pub.put_json(
-        f"{prefix}/events.json",
-        {"valid_time": iso(valid_time), "events": events},
-    )
-    size += pub.put_json(
-        f"{prefix}/state.json",
-        {
-            "valid_time": iso(valid_time),
-            "cells": member_index(cells),
-            "events": event_index(events),
-        },
-        cache_seconds=0,
-    )
+    events_payload = {"valid_time": iso(valid_time), "events": events}
+    new_state = {
+        "valid_time": iso(valid_time),
+        "cells": member_index(cells),
+        "events": event_index(events),
+    }
+    events_key, state_key, index_key = run_keys(valid_time)
+    size = pub.put_json(events_key, events_payload, cache_seconds=86400)
+    size += pub.put_json(state_key, new_state, cache_seconds=0)
+    index = add_to_index(pub.get_json(index_key), valid_time, events)
+    size += pub.put_json(index_key, index, cache_seconds=60)
+    if live:
+        size += pub.put_json(
+            "live/warnings.json", {"valid_time": iso(valid_time), "warnings": warnings}
+        )
+        size += pub.put_json("live/events.json", events_payload)
+        size += pub.put_json("live/state.json", new_state, cache_seconds=0)
     status = {
         "ok": all(s["ok"] for s in h.sources),
         "run_started": iso(started),
@@ -165,7 +201,8 @@ def run(valid_time: datetime) -> dict:
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
         interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
         status["cron"] = record_drift(pub, started, interval)
-    pub.put_json("status.json" if live else f"{prefix}/status.json", status, cache_seconds=30)
+    if live:
+        pub.put_json("status.json", status, cache_seconds=30)
     return status
 
 
