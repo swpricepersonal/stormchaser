@@ -422,3 +422,23 @@
 .flash-chart {
   margin-bottom: 8px;
 }
+.dr-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.follow-bar .pin-btn {
+  margin-left: -2px;
+}
+.follow-bar > span {
+  flex: 1;
+}
+.stn-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.stn-foot .dr-foot {
+  margin: 0;
+}

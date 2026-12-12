@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CASES } from '../time/cases';
 import { useClock } from '../time/clockStore';
 import { dayLabel, hhmmZ } from '../time/timeUtils';
+import { useWall } from '../wall/wallStore';
 import { useUi } from './uiStore';
 import './TopBar.css';
 
@@ -76,6 +77,8 @@ export function TopBar() {
   const caseId = useClock((s) => s.caseId);
   const caseName = CASES.find((c) => c.id === caseId)?.name;
   const railOpen = useUi((s) => s.railOpen);
+  const wallOpen = useWall((s) => s.open);
+  const pinned = useWall((s) => s.tiles.length);
   const live = mode === 'live';
   const behind = live && !following ? Math.round((now - time) / 60000) : 0;
 
@@ -90,8 +93,12 @@ export function TopBar() {
         aria-expanded={railOpen}
         onClick={() => useUi.getState().toggleRail()}
         title="Show or hide layers"
+        aria-label="Layers"
       >
-        Layers
+        <span className="long">Layers</span>
+        <span className="short" aria-hidden>
+          ☰
+        </span>
       </button>
       {live ? (
         <button
@@ -108,10 +115,24 @@ export function TopBar() {
         </div>
       )}
       <CaseMenu />
+      <button
+        className={`tb-btn wall-btn${wallOpen ? ' on' : ''}`}
+        aria-pressed={wallOpen}
+        onClick={() => useWall.getState().toggle()}
+        title="Monitor wall (W)"
+        aria-label={`Monitor wall${pinned ? `, ${pinned} pinned` : ''}`}
+      >
+        <span className="long">Wall</span>
+        <span className="short" aria-hidden>
+          ▦
+        </span>
+        {pinned > 0 && <span className="mono wall-count">{pinned}</span>}
+      </button>
       <div className="tb-time">
         <span className="tb-day">{dayLabel(time)}</span>
         <time className="mono clock" dateTime={new Date(time).toISOString()}>
-          {new Date(time).toISOString().slice(11, 19)}Z
+          {new Date(time).toISOString().slice(11, 16)}
+          <span className="sec">{new Date(time).toISOString().slice(16, 19)}</span>Z
         </time>
       </div>
     </header>

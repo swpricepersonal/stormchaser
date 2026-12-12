@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { useLayers } from '../layers/layerStore';
 import { useClock } from '../time/clockStore';
+import { useWall } from '../wall/wallStore';
 import { PANEL_LAYERS } from './LeftRail';
 
-/** Global shortcuts (docs/DEVELOPMENT_PLAN.md §5.2): space, ←/→, L, 1–9. */
+/** Global shortcuts (docs/DEVELOPMENT_PLAN.md §5.2): space, ←/→, L, W (monitor wall), 1–9. */
 export function useKeyboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -25,6 +26,8 @@ export function useKeyboard() {
         clock.step(e.key === 'ArrowLeft' ? -1 : 1, e.shiftKey ? 30 : 5);
       } else if (e.key === 'l' || e.key === 'L') {
         clock.goLive();
+      } else if (e.key === 'w' || e.key === 'W') {
+        useWall.getState().toggle();
       } else if (/^[1-9]$/.test(e.key)) {
         const def = PANEL_LAYERS[Number(e.key) - 1];
         if (def) useLayers.getState().toggle(def.id);

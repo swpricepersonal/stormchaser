@@ -4,6 +4,7 @@ import { HISTORY, obAt, type StationView, useStations } from '../stations/statio
 import { compass } from '../storms/format';
 import { useClock } from '../time/clockStore';
 import { hhmmZ } from '../time/timeUtils';
+import { PinButton } from '../wall/Wall';
 
 interface Series {
   label: string;
@@ -11,7 +12,7 @@ interface Series {
   lines: { key: keyof Ob; color: string; name: string }[];
 }
 
-const CHARTS: Series[] = [
+export const CHARTS: Series[] = [
   {
     label: 'Temperature / dewpoint',
     unit: '°F',
@@ -145,9 +146,19 @@ function StationRow({ s, t, open }: { s: StationView; t: number; open: boolean }
             <MiniChart key={c.label} obs={s.obs} t={t} series={c} />
           ))}
           {o?.raw && <p className="stn-raw mono">{o.raw}</p>}
-          <p className="dr-foot mono">
-            last {hhmmZ(t - HISTORY)}–{hhmmZ(t)}
-          </p>
+          <div className="stn-foot">
+            <span className="dr-foot mono">
+              last {hhmmZ(t - HISTORY)}–{hhmmZ(t)}
+            </span>
+            <PinButton
+              tile={{
+                kind: 'station',
+                id: s.id,
+                title: `${s.id} · ${s.name.toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase())}`,
+                station: { id: s.id, name: s.name, network: s.network, lat: s.lat, lon: s.lon },
+              }}
+            />
+          </div>
         </div>
       )}
     </li>

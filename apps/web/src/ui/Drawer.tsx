@@ -13,6 +13,7 @@ import { hhmmZ } from '../time/timeUtils';
 import { AlertsList } from './AlertsSection';
 import { FlashRateChart } from './FlashRateChart';
 import { StationsList } from './StationsSection';
+import { PinButton } from '../wall/Wall';
 import { useUi } from './uiStore';
 import './Drawer.css';
 
@@ -147,10 +148,16 @@ export function Drawer() {
         {!event ? (
           <p className="empty">
             Select a storm in Top storms or click a cell on the globe to see its score, cells and
-            stats here. Radar, satellite, webcams, streams and stations arrive in Phase 3.
+            stats here. Webcams and live streams arrive later in Phase 3.
           </p>
         ) : (
           <>
+            <div className="dr-actions">
+              <PinButton
+                tile={{ kind: 'event', id: event.id, title: event.name.split(' · ')[0]! }}
+                label="Pin storm"
+              />
+            </div>
             <Section title="Overview">
               <Overview e={event} />
             </Section>
@@ -165,6 +172,14 @@ export function Drawer() {
                   >
                     {following ? 'Following' : 'Follow cell'}
                   </button>
+                  <PinButton
+                    tile={{
+                      kind: 'cell',
+                      id: selectedCellId,
+                      eventId: event.id,
+                      title: `Cell ${selectedCellId}`,
+                    }}
+                  />
                 </div>
               )}
               {selectedCell && <FlashRateChart cell={selectedCell} />}

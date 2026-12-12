@@ -64,4 +64,5 @@ export const BREAKDOWN_LABELS: Record<string, string> = {
   reports: 'Reports',
   hail: 'Hail',
   breadth: 'Breadth',
+  lightning: 'Lightning',
 };
