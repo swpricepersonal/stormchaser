@@ -6,16 +6,12 @@ import httpx
 
 
 def fetch_reports(
-    http: httpx.Client, start: datetime, end: datetime, states: list[str]
+    http: httpx.Client, start: datetime, end: datetime, states: list[str] | None = None
 ) -> list[dict]:
-    r = http.get(
-        "https://mesonet.agron.iastate.edu/geojson/lsr.geojson",
-        params={
-            "sts": start.strftime("%Y%m%d%H%M"),
-            "ets": end.strftime("%Y%m%d%H%M"),
-            "states": ",".join(states),
-        },
-    )
+    params = {"sts": start.strftime("%Y%m%d%H%M"), "ets": end.strftime("%Y%m%d%H%M")}
+    if states:  # default: the whole country
+        params["states"] = ",".join(states)
+    r = http.get("https://mesonet.agron.iastate.edu/geojson/lsr.geojson", params=params)
     r.raise_for_status()
     out = []
     for f in r.json().get("features", []):

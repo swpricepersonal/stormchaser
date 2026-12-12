@@ -432,3 +432,12 @@ Build order:
    `/events/:id`, `/events/:id/snapshots?t=`.
 5. **Front end**: Top storms list, cells and tracks on the globe, motion arrows, follow-cell, drawer Overview/Cells.
 6. **Case replay through the same pipeline** (backfill each library case into R2).
+
+### Phase 2 progress
+| Step | Status | Notes |
+|---|---|---|
+| 1. Cell attributes source | ✅ Done | `sources/cells.py`; recordings for all five cases (peak ± 1 h, 840 KB gzipped). |
+| 2. Tracker | ✅ Done | Scan-by-scan association across radars; matches the Moore and Mayfield tornado paths. Only observations within 120 nm of their radar are used. Mesocyclone ranks 1–4 are treated as weak (NWS convention: 5+ is a mesocyclone). |
+| 3. Events + ranking | ✅ Done | `events.py`: single-linkage clustering (150 km / 3 h), warnings and reports attached within 60 km / 45 min of a cell track, score = 0.30 warnings + 0.25 rotation + 0.20 reports + 0.15 breadth + 0.10 hail, named by region and date. `data/featured.json` pins, renames and annotates. Lightning joins the score in Phase 3. |
+| Ingest job | ✅ Done | Each run tracks 90 min of national cells (ids carried over in `state.json`) and publishes `events.json`; ~5 s live, ~9 s for a busy archive time. |
+| 4–6 | ⏳ Next | API routes and snapshots, front end, case backfill. |

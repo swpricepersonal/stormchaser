@@ -1,0 +1,165 @@
+"""Event clustering and ranking on the library cases plus small synthetic cases (no network)."""
+
+import gzip
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from stormchaser_ingest.events import build_events, event_index, region_of
+from stormchaser_ingest.models import StormEvent
+from stormchaser_ingest.tracking import track_cells
+
+ROOT = Path(__file__).resolve().parents[2]
+FIX = Path(__file__).parent / "fixtures" / "cases"
+CASES = {c["id"]: c for c in json.loads((ROOT / "data" / "cases.json").read_text())["cases"]}
+
+
+def peak(case: str) -> datetime:
+    return datetime.fromisoformat(CASES[case]["peak"].replace("Z", "+00:00"))
+
+
+def events_for(case: str) -> list[dict]:
+    d = FIX / case
+    cells = track_cells(json.loads(gzip.decompress((d / "cells.json.gz").read_bytes()))["cells"])
+    warnings = json.loads((d / "warnings_at_peak.json").read_text())["warnings"]
+    reports = json.loads((d / "reports.json").read_text())
+    return build_events(cells, warnings, reports, peak(case))
+
+
+@pytest.fixture(scope="module")
+def all_events() -> dict[str, list[dict]]:
+    return {case: events_for(case) for case in CASES}
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_every_case_is_a_high_ranked_tornadic_event(case, all_events):
+    top = all_events[case][0]
+    assert top["score"] >= 0.7
+    assert top["stats"]["rotating_cells"] >= 10
+    assert set(top["score_breakdown"]) == {"warnings", "rotation", "reports", "hail", "breadth"}
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_events_match_the_shared_schema(case, all_events):
+    for e in all_events[case]:
+        StormEvent.model_validate(e)
+
+
+def test_events_cover_the_case_area(all_events):
+    """The top event's box overlaps the library case's box and touches its states."""
+    for case, events in all_events.items():
+        w, s, e, n = CASES[case]["bbox"]
+        ew, es, ee, en = events[0]["bbox"]
+        assert ew <= e and ee >= w and es <= n and en >= s, case
+        assert set(CASES[case]["states"]) & set(events[0]["states"]), case
+
+
+def test_moore_event_contains_the_moore_cell(all_events):
+    ev = all_events["2013-05-20-moore-ok"][0]
+    assert ev["name"].startswith("Southern Plains tornadic storms")
+    best = ev["cells"][0]
+    assert best["summary"]["tvs_steps"] >= 5
+    assert best["track"][0]["motion_dir_deg"] is not None
+
+
+# ------------------------------------------------------------------ synthetic
+
+
+T0 = datetime(2026, 5, 1, 20, tzinfo=UTC)
+
+
+def cell(cid: str, lat: float, lon: float, *, tvs=0, meso=0, hail=0.0, dbz=60.0, steps=8) -> dict:
+    track = []
+    for i in range(steps):
+        t = T0 + timedelta(minutes=5 * i)
+        track.append(
+            {
+                "t": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "lat": lat + 0.02 * i,
+                "lon": lon + 0.04 * i,
+                "radar": "TLX",
+                "motion_from_deg": 240.0,
+                "motion_kt": 30.0,
+                "max_dbz": dbz,
+                "echo_top_kft": 45.0,
+                "vil": 50.0,
+                "max_hail_in": hail,
+                "posh": 0.0,
+                "meso": 6 if i < meso else 0,
+                "tvs": i < tvs,
+            }
+        )
+    return {
+        "id": cid,
+        "radars": ["TLX"],
+        "members": [f"TLX:{cid}"],
+        "start": track[0]["t"],
+        "end": track[-1]["t"],
+        "track": track,
+        "summary": {
+            "duration_min": 5 * (steps - 1),
+            "path_km": 30.0,
+            "max_dbz": dbz,
+            "max_echo_top_kft": 45.0,
+            "max_vil": 50.0,
+            "max_hail_in": hail,
+            "meso_steps": meso,
+            "strong_meso_steps": meso,
+            "tvs_steps": tvs,
+        },
+    }
+
+
+NOW = T0 + timedelta(minutes=40)
+
+
+def test_distant_storms_form_separate_events_ranked_by_severity():
+    cells = [
+        cell("Ca", 35.3, -97.5, tvs=6, meso=8, hail=2.5),  # Oklahoma tornadic supercell
+        cell("Cb", 35.6, -97.2, meso=4, hail=1.5),  # its neighbour
+        cell("Cc", 33.5, -84.4, meso=4, hail=2.5),  # Georgia hailstorm, ~1200 km away
+    ]
+    events = build_events(cells, [], [], NOW)
+    assert len(events) == 2
+    assert [c["id"] for c in events[0]["cells"]] == ["Ca", "Cb"]
+    assert events[0]["score"] > events[1]["score"]
+    assert events[0]["status"] == "active"
+
+
+def test_weak_storms_are_not_events():
+    assert build_events([cell("Cw", 40.0, -90.0, dbz=48.0)], [], [], NOW) == []
+
+
+def test_event_ids_and_featured_picks_carry_over():
+    cells = [cell("Ca", 35.3, -97.5, tvs=6, meso=8, hail=2.5)]
+    first = build_events(cells, [], [], NOW)
+    eid = first[0]["id"]
+    later = build_events(
+        cells + [cell("Cn", 35.5, -97.3, meso=4, hail=1.0)],
+        [],
+        [],
+        NOW,
+        featured=[
+            {"event_id": eid, "pin": True, "note": "Watch this one", "rename": "OKC supercell"}
+        ],
+        previous_ids=event_index(first),
+    )
+    assert later[0]["id"] == eid
+    assert later[0]["featured"] is True
+    assert later[0]["name"] == "OKC supercell"
+    assert later[0]["curator_note"] == "Watch this one"
+
+
+def test_old_events_are_marked_ended():
+    events = build_events([cell("Ca", 35.3, -97.5, tvs=6)], [], [], NOW + timedelta(hours=3))
+    assert events[0]["status"] == "ended"
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "region"),
+    [(35.3, -97.5, "Southern Plains"), (36.7, -88.6, "Mid-South"), (42.0, -92.0, "Upper Midwest")],
+)
+def test_regions(lat, lon, region):
+    assert region_of(lat, lon) == region

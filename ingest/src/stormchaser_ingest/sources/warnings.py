@@ -17,8 +17,41 @@ IEM_PHENOMENA = {
 }
 
 
+def _first(params: dict, key: str):
+    v = params.get(key)
+    return v[0] if isinstance(v, list) and v else v
+
+
+def nws_tags(params: dict) -> dict:
+    """Impact tags from api.weather.gov alert ``parameters`` (used for ranking)."""
+    headline = " ".join(params.get("NWSheadline") or []).upper()
+    tags = {
+        "tornado": _first(params, "tornadoDetection"),
+        "damage": _first(params, "tornadoDamageThreat")
+        or _first(params, "thunderstormDamageThreat")
+        or _first(params, "flashFloodDamageThreat"),
+        "hail": _first(params, "maxHailSize"),
+        "wind": _first(params, "maxWindGust"),
+        "emergency": "EMERGENCY" in headline,
+        "pds": "PARTICULARLY DANGEROUS SITUATION" in headline,
+    }
+    return {k: v for k, v in tags.items() if v}
+
+
+def iem_tags(p: dict) -> dict:
+    tags = {
+        "tornado": p.get("tornadotag"),
+        "damage": p.get("damagetag"),
+        "hail": p.get("hailtag"),
+        "wind": p.get("windtag"),
+        "emergency": bool(p.get("is_emergency")),
+        "pds": bool(p.get("is_pds")),
+    }
+    return {k: v for k, v in tags.items() if v}
+
+
 def fetch_warnings(http: httpx.Client, valid_time: datetime) -> list[dict]:
-    """Return a normalized list: ``{id, event, issued, expires, geometry}``."""
+    """Return a normalized list: ``{id, event, issued, expires, geometry, tags}``."""
     if is_live(valid_time):
         r = http.get(
             "https://api.weather.gov/alerts/active",
@@ -33,6 +66,7 @@ def fetch_warnings(http: httpx.Client, valid_time: datetime) -> list[dict]:
                 "issued": f["properties"].get("sent"),
                 "expires": f["properties"].get("expires"),
                 "geometry": f.get("geometry"),
+                "tags": nws_tags(f["properties"].get("parameters") or {}),
             }
             for f in r.json().get("features", [])
             if f["properties"].get("event") in SEVERE_EVENTS
@@ -54,6 +88,7 @@ def fetch_warnings(http: httpx.Client, valid_time: datetime) -> list[dict]:
                 "issued": p.get("issue"),
                 "expires": p.get("expire"),
                 "geometry": f.get("geometry"),
+                "tags": iem_tags(p),
             }
         )
     return out

@@ -35,6 +35,7 @@ CLUSTER_KM = 8.0
 ASSOC_KM = 12.0
 LABEL_BONUS_KM = 8.0
 END_AFTER = timedelta(minutes=15)
+STRONG_MESO_RANK = 5  # NWS convention: ranks 1-4 are weak circulations, 5+ a mesocyclone
 # Output.
 MIN_DURATION = timedelta(minutes=10)
 
@@ -45,6 +46,14 @@ def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dp, dl = p2 - p1, math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * 6371.0 * math.asin(min(1.0, math.sqrt(a)))
+
+
+def roughly_within(lat1: float, lon1: float, lat2: float, lon2: float, dist_km: float) -> bool:
+    """Cheap pre-check before ``km``: False only when the points are certainly farther apart."""
+    dlat = dist_km / 111.0
+    return abs(lat1 - lat2) <= dlat and abs(lon1 - lon2) <= dlat / max(
+        0.2, math.cos(math.radians(lat1))
+    )
 
 
 def extrapolate(o: dict, dt: timedelta) -> tuple[float, float]:
@@ -127,7 +136,10 @@ def _clusters(obs: list[dict]) -> list[list[dict]]:
     out: list[list[dict]] = []
     for o in sorted(obs, key=lambda o: o.get("range_nm") or 999):
         for c in out:
-            if km(c[0]["lat"], c[0]["lon"], o["lat"], o["lon"]) <= CLUSTER_KM:
+            seed = c[0]
+            if roughly_within(seed["lat"], seed["lon"], o["lat"], o["lon"], CLUSTER_KM) and (
+                km(seed["lat"], seed["lon"], o["lat"], o["lon"]) <= CLUSTER_KM
+            ):
                 c.append(o)
                 break
         else:
@@ -157,6 +169,8 @@ def track_cells(observations: list[dict], previous: dict[str, str] | None = None
             for wi, w in enumerate(active):
                 dt = parse_valid_time(m["t"]) - parse_valid_time(w["last"]["t"])
                 plat, plon = extrapolate(w["last"], max(dt, timedelta(0)))
+                if not roughly_within(plat, plon, m["lat"], m["lon"], ASSOC_KM):
+                    continue
                 d = km(plat, plon, m["lat"], m["lon"])
                 if d <= ASSOC_KM:
                     # A carried-over radar label ranks a candidate higher, but never stretches the
@@ -188,7 +202,11 @@ def track_cells(observations: list[dict], previous: dict[str, str] | None = None
 
     def strength(w: dict) -> tuple:
         pts = w["points"]
-        return (sum(p["tvs"] for p in pts), sum(bool(p["meso"]) for p in pts), len(pts))
+        return (
+            sum(p["tvs"] for p in pts),
+            sum(p["meso"] >= STRONG_MESO_RANK for p in pts),
+            len(pts),
+        )
 
     out = []
     used_ids: set[str] = set()
@@ -196,7 +214,9 @@ def track_cells(observations: list[dict], previous: dict[str, str] | None = None
         obs = sorted(w["obs"], key=lambda o: o["_t"])
         track = w["points"]
         start, end = obs[0]["_t"], obs[-1]["_t"]
-        significant = any(p["tvs"] or p["meso"] or p["max_hail_in"] >= 1 for p in track)
+        significant = any(
+            p["tvs"] or p["meso"] >= STRONG_MESO_RANK or p["max_hail_in"] >= 1 for p in track
+        )
         if end - start < MIN_DURATION and not (significant and len(track) > 1):
             continue
         members = sorted(w["keys"])
@@ -223,6 +243,7 @@ def track_cells(observations: list[dict], previous: dict[str, str] | None = None
                     "max_vil": max(p["vil"] for p in track),
                     "max_hail_in": max(p["max_hail_in"] for p in track),
                     "meso_steps": sum(1 for p in track if p["meso"]),
+                    "strong_meso_steps": sum(1 for p in track if p["meso"] >= STRONG_MESO_RANK),
                     "tvs_steps": sum(1 for p in track if p["tvs"]),
                 },
             }

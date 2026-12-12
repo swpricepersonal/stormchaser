@@ -5,7 +5,15 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel, confloat
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    confloat,
+    conint,
+)
 
 
 class IsoTime(RootModel[AwareDatetime]):
@@ -62,18 +70,13 @@ class CellTrackPoint(BaseModel):
     rotation_flag: bool | None = None
     tvs_flag: bool | None = None
     lightning_rate_fpm: float | None = Field(None, description='GLM flashes per minute')
-
-
-class Cell(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
+    vil: float | None = Field(None, description='Vertically integrated liquid, kg/m^2')
+    meso_rank: conint(ge=0) | None = Field(
+        None, description='Mesocyclone strength rank from the radar (0 = none)'
     )
-    id: str
-    event_id: str
-    parent_radar_ids: list[str] | None = None
-    status: LifecycleStatus
-    score: confloat(ge=0.0, le=1.0) | None = None
-    track: list[CellTrackPoint]
+    radar: str | None = Field(
+        None, description='Radar whose observation gave this position'
+    )
 
 
 class SourceType(StrEnum):
@@ -106,6 +109,64 @@ class ScoreBreakdown(RootModel[dict[str, float]]):
     root: dict[str, float]
 
 
+class SourceHealth(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    source: str
+    ok: bool
+    checked_at: IsoTime
+    last_success: IsoTime | None = None
+    message: str | None = None
+
+
+class CellSummary(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    duration_min: float | None = None
+    path_km: float | None = None
+    max_dbz: float | None = None
+    max_echo_top_kft: float | None = None
+    max_vil: float | None = None
+    max_hail_in: float | None = None
+    meso_steps: conint(ge=0) | None = None
+    tvs_steps: conint(ge=0) | None = None
+    strong_meso_steps: conint(ge=0) | None = Field(
+        None, description='Steps with a mesocyclone of strength rank 5 or more'
+    )
+
+
+class EventStats(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    cells: conint(ge=0) | None = None
+    rotating_cells: conint(ge=0) | None = None
+    warnings: conint(ge=0) | None = None
+    tornado_warnings: conint(ge=0) | None = None
+    tornado_reports: conint(ge=0) | None = None
+    hail_reports: conint(ge=0) | None = None
+    wind_reports: conint(ge=0) | None = None
+    max_hail_in: float | None = None
+    max_dbz: float | None = None
+
+
+class Cell(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str
+    event_id: str
+    parent_radar_ids: list[str] | None = None
+    status: LifecycleStatus
+    score: confloat(ge=0.0, le=1.0) | None = None
+    track: list[CellTrackPoint]
+    start: IsoTime | None = None
+    end: IsoTime | None = None
+    summary: CellSummary | None = None
+
+
 class StormEvent(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -124,6 +185,13 @@ class StormEvent(BaseModel):
     curator_note: str | None = None
     cells: list[Cell] | None = None
     sources: list[Source] | None = None
+    states: list[str] | None = Field(
+        None, description='US state codes touched (from reports and warnings)'
+    )
+    region: str | None = None
+    stats: EventStats | None = None
+    warning_ids: list[str] | None = None
+    updated: IsoTime | None = None
 
 
 class Snapshot(BaseModel):
@@ -133,17 +201,6 @@ class Snapshot(BaseModel):
     event_id: str
     valid_time: IsoTime
     event: StormEvent
-
-
-class SourceHealth(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    source: str
-    ok: bool
-    checked_at: IsoTime
-    last_success: IsoTime | None = None
-    message: str | None = None
 
 
 class Stormchaser(BaseModel):

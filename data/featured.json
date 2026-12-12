@@ -1,0 +1,4 @@
+{
+  "$comment": "Curated picks merged into events by ingest (plan §4.4). Each entry: event_id (from /data/live/events.json), pin (show first), note (curator note in the drawer), rename (optional display name). Edit on GitHub and commit; the next ingest run publishes it.",
+  "events": []
+}

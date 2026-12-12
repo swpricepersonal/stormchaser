@@ -52,6 +52,8 @@ export interface Stormchaser {
   _StormEvent?: StormEvent;
   _Snapshot?: Snapshot;
   _SourceHealth?: SourceHealth;
+  _CellSummary?: CellSummary;
+  _EventStats?: EventStats;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema
@@ -72,6 +74,14 @@ export interface StormEvent {
   curator_note?: string;
   cells?: Cell[];
   sources?: Source[];
+  /**
+   * US state codes touched (from reports and warnings)
+   */
+  states?: string[];
+  region?: string;
+  stats?: EventStats;
+  warning_ids?: string[];
+  updated?: IsoTime;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema
@@ -101,6 +111,9 @@ export interface Cell {
   status: LifecycleStatus;
   score?: number;
   track: CellTrackPoint[];
+  start?: IsoTime;
+  end?: IsoTime;
+  summary?: CellSummary;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema
@@ -131,6 +144,36 @@ export interface CellTrackPoint {
    * GLM flashes per minute
    */
   lightning_rate_fpm?: number;
+  /**
+   * Vertically integrated liquid, kg/m^2
+   */
+  vil?: number;
+  /**
+   * Mesocyclone strength rank from the radar (0 = none)
+   */
+  meso_rank?: number;
+  /**
+   * Radar whose observation gave this position
+   */
+  radar?: string;
+}
+/**
+ * This interface was referenced by `Stormchaser`'s JSON-Schema
+ * via the `definition` "CellSummary".
+ */
+export interface CellSummary {
+  duration_min?: number;
+  path_km?: number;
+  max_dbz?: number;
+  max_echo_top_kft?: number;
+  max_vil?: number;
+  max_hail_in?: number;
+  meso_steps?: number;
+  tvs_steps?: number;
+  /**
+   * Steps with a mesocyclone of strength rank 5 or more
+   */
+  strong_meso_steps?: number;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema
@@ -148,6 +191,21 @@ export interface Source {
   attribution: string;
   live?: boolean;
   last_update?: IsoTime;
+}
+/**
+ * This interface was referenced by `Stormchaser`'s JSON-Schema
+ * via the `definition` "EventStats".
+ */
+export interface EventStats {
+  cells?: number;
+  rotating_cells?: number;
+  warnings?: number;
+  tornado_warnings?: number;
+  tornado_reports?: number;
+  hail_reports?: number;
+  wind_reports?: number;
+  max_hail_in?: number;
+  max_dbz?: number;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema
