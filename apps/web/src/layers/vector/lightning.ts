@@ -42,9 +42,11 @@ function create(ctx: LayerContext): LayerInstance {
   let shownKey = '';
   let last: TimeState | null = null;
   let alpha = 1;
+  let destroyed = false;
 
   const draw = (t: number) => {
-    if (!file) return;
+    // A download can finish after the layer was torn down (e.g. viewer re-created).
+    if (!file || destroyed) return;
     const bins = visibleBins(file.bins, t).sort();
     const key = `${fileKey}|${bins.join(',')}|${alpha}`;
     if (key === shownKey) return;
@@ -128,6 +130,7 @@ function create(ctx: LayerContext): LayerInstance {
       if (last) draw(last.time);
     },
     destroy: () => {
+      destroyed = true;
       ctx.viewer.scene.primitives.remove(points);
     },
   };
