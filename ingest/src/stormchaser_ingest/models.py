@@ -152,6 +152,25 @@ class EventStats(BaseModel):
     max_dbz: float | None = None
 
 
+class AlertSummary(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str
+    event: str = Field(..., description='e.g. Tornado Warning')
+    office: str | None = Field(None, description='Issuing NWS office (e.g. OUN)')
+    areas: str | None = Field(
+        None, description='Counties/areas covered, when the source gives them'
+    )
+    issued: IsoTime
+    expires: IsoTime
+    level: float | None = Field(None, description='Impact level 0..1 used in ranking')
+    tags: dict[str, str | float | bool] | None = Field(
+        None, description='Impact tags: tornado, damage, hail, wind, emergency, pds'
+    )
+    link: str | None = Field(None, description='Full warning text')
+
+
 class Cell(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -192,6 +211,9 @@ class StormEvent(BaseModel):
     stats: EventStats | None = None
     warning_ids: list[str] | None = None
     updated: IsoTime | None = None
+    alerts: list[AlertSummary] | None = Field(
+        None, description='Warnings attached to this event, most severe first'
+    )
 
 
 class Snapshot(BaseModel):

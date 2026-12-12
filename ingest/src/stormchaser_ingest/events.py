@@ -114,6 +114,33 @@ def warning_level(w: dict) -> float:
     return 0.0
 
 
+ALERT_FIELDS = ("office", "areas", "link")
+MAX_ALERTS = 40
+
+
+def alert_summaries(warnings: list[dict]) -> list[dict]:
+    """Compact warning list for the drawer: most severe first, then newest; one per id."""
+    seen: dict[str, dict] = {}
+    for w in warnings:
+        if not (w.get("issued") and w.get("expires")):
+            continue
+        a = {
+            "id": w["id"],
+            "event": w["event"],
+            "issued": w["issued"],
+            "expires": w["expires"],
+            "level": warning_level(w),
+            **{k: w[k] for k in ALERT_FIELDS if w.get(k)},
+        }
+        if w.get("tags"):
+            a["tags"] = w["tags"]
+        if w["id"] not in seen or a["level"] > seen[w["id"]]["level"]:
+            seen[w["id"]] = a
+    out = sorted(seen.values(), key=lambda a: a["issued"], reverse=True)
+    out.sort(key=lambda a: a["level"], reverse=True)
+    return out[:MAX_ALERTS]
+
+
 def report_kind(r: dict) -> str | None:
     t = (r.get("type") or "").upper()
     if t in {"TORNADO", "WATERSPOUT"}:
@@ -386,6 +413,7 @@ def build_events(
                 "max_dbz": max(c["summary"]["max_dbz"] for c in group),
             },
             "warning_ids": sorted(w["id"] for w in ev_warnings),
+            "alerts": alert_summaries(ev_warnings),
             "cells": ev_cells,
         }
         f = featured_by_id.get(eid)

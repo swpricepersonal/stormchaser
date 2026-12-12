@@ -54,3 +54,22 @@ describe('storm cells', () => {
     expect(motionText(pt('x'))).toBe('stationary');
   });
 });
+
+describe('alerts', async () => {
+  const { alertBadges, alertState } = await import('../ui/AlertsSection');
+  const a = {
+    id: 'x',
+    event: 'Tornado Warning',
+    issued: '2013-05-20T20:01:00Z',
+    expires: '2013-05-20T20:45:00Z',
+    tags: { emergency: true, tornado: 'observed', hail: '1.50' },
+  };
+  it('lists impact badges strongest first', () => {
+    expect(alertBadges(a)).toEqual(['EMERGENCY', 'TORNADO OBSERVED', 'HAIL 1.50″']);
+  });
+  it('knows when a warning is in force', () => {
+    expect(alertState(a, Date.parse('2013-05-20T20:00:00Z'))).toBe('upcoming');
+    expect(alertState(a, Date.parse('2013-05-20T20:30:00Z'))).toBe('active');
+    expect(alertState(a, Date.parse('2013-05-20T20:45:00Z'))).toBe('expired');
+  });
+});

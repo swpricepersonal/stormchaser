@@ -283,6 +283,13 @@
         },
         "updated": {
           "$ref": "#/$defs/IsoTime"
+        },
+        "alerts": {
+          "type": "array",
+          "description": "Warnings attached to this event, most severe first",
+          "items": {
+            "$ref": "#/$defs/AlertSummary"
+          }
         }
       },
       "additionalProperties": false
@@ -399,6 +406,49 @@
         },
         "max_dbz": {
           "type": "number"
+        }
+      }
+    },
+    "AlertSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "event", "issued", "expires"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string",
+          "description": "e.g. Tornado Warning"
+        },
+        "office": {
+          "type": "string",
+          "description": "Issuing NWS office (e.g. OUN)"
+        },
+        "areas": {
+          "type": "string",
+          "description": "Counties/areas covered, when the source gives them"
+        },
+        "issued": {
+          "$ref": "#/$defs/IsoTime"
+        },
+        "expires": {
+          "$ref": "#/$defs/IsoTime"
+        },
+        "level": {
+          "type": "number",
+          "description": "Impact level 0..1 used in ranking"
+        },
+        "tags": {
+          "type": "object",
+          "description": "Impact tags: tornado, damage, hail, wind, emergency, pds",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean"]
+          }
+        },
+        "link": {
+          "type": "string",
+          "description": "Full warning text"
         }
       }
     }

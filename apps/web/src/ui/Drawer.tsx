@@ -10,10 +10,11 @@ import {
 } from '../storms/format';
 import type { Cell, StormEvent } from '../storms/types';
 import { hhmmZ } from '../time/timeUtils';
+import { AlertsList } from './AlertsSection';
 import { useUi } from './uiStore';
 import './Drawer.css';
 
-const LATER_SECTIONS = ['Radar', 'Satellite', 'Sources', 'Alerts', 'Expert'];
+const LATER_SECTIONS = ['Radar', 'Satellite', 'Sources', 'Expert'];
 
 function Section({
   title,
@@ -170,6 +171,9 @@ export function Drawer() {
               {cells.length > 25 && (
                 <p className="dr-foot mono">+{cells.length - 25} weaker cells</p>
               )}
+            </Section>
+            <Section title="Alerts" count={event.alerts?.length ?? 0}>
+              <AlertsList alerts={event.alerts ?? []} />
             </Section>
             <ul className="drawer-sections">
               {LATER_SECTIONS.map((s) => (

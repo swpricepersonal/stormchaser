@@ -54,6 +54,7 @@ export interface Stormchaser {
   _SourceHealth?: SourceHealth;
   _CellSummary?: CellSummary;
   _EventStats?: EventStats;
+  _AlertSummary?: AlertSummary;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema
@@ -82,6 +83,10 @@ export interface StormEvent {
   stats?: EventStats;
   warning_ids?: string[];
   updated?: IsoTime;
+  /**
+   * Warnings attached to this event, most severe first
+   */
+  alerts?: AlertSummary[];
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema
@@ -206,6 +211,41 @@ export interface EventStats {
   wind_reports?: number;
   max_hail_in?: number;
   max_dbz?: number;
+}
+/**
+ * This interface was referenced by `Stormchaser`'s JSON-Schema
+ * via the `definition` "AlertSummary".
+ */
+export interface AlertSummary {
+  id: string;
+  /**
+   * e.g. Tornado Warning
+   */
+  event: string;
+  /**
+   * Issuing NWS office (e.g. OUN)
+   */
+  office?: string;
+  /**
+   * Counties/areas covered, when the source gives them
+   */
+  areas?: string;
+  issued: IsoTime;
+  expires: IsoTime;
+  /**
+   * Impact level 0..1 used in ranking
+   */
+  level?: number;
+  /**
+   * Impact tags: tornado, damage, hail, wind, emergency, pds
+   */
+  tags?: {
+    [k: string]: string | number | boolean;
+  };
+  /**
+   * Full warning text
+   */
+  link?: string;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema

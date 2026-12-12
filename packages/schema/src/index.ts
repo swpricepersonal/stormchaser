@@ -14,4 +14,5 @@ export type {
   ScoreBreakdown,
   EventStats,
   CellSummary,
+  AlertSummary,
 } from './generated';

@@ -163,3 +163,46 @@ def test_old_events_are_marked_ended():
 )
 def test_regions(lat, lon, region):
     assert region_of(lat, lon) == region
+
+
+def test_alert_summaries_rank_dedupe_and_link():
+    from stormchaser_ingest.events import alert_summaries
+    from stormchaser_ingest.sources.warnings import nws_extra
+
+    ws = [
+        {
+            "id": "a",
+            "event": "Severe Thunderstorm Warning",
+            "issued": "2013-05-20T20:00:00Z",
+            "expires": "2013-05-20T21:00:00Z",
+            "office": "OUN",
+        },
+        {
+            "id": "b",
+            "event": "Tornado Warning",
+            "issued": "2013-05-20T19:40:00Z",
+            "expires": "2013-05-20T20:15:00Z",
+            "tags": {"emergency": True},
+        },
+        {
+            "id": "b",
+            "event": "Tornado Warning",
+            "issued": "2013-05-20T19:40:00Z",
+            "expires": "2013-05-20T20:15:00Z",
+        },
+        {"id": "c", "event": "Tornado Warning", "issued": None, "expires": None},
+    ]
+    out = alert_summaries(ws)
+    assert [a["id"] for a in out] == ["b", "a"]
+    assert out[0]["level"] == 1.0 and out[0]["tags"] == {"emergency": True}
+    assert out[1]["office"] == "OUN"
+
+    extra = nws_extra(
+        {
+            "areaDesc": "Cleveland, OK; McClain, OK",
+            "parameters": {"VTEC": ["/O.NEW.KOUN.TO.W.0025.130520T1942Z-130520T2015Z/"]},
+        }
+    )
+    assert extra["office"] == "OUN"
+    assert extra["areas"] == "Cleveland, OK; McClain, OK"
+    assert extra["link"].endswith("year=2013&wfo=KOUN&phenomena=TO&significance=W&eventid=0025")
