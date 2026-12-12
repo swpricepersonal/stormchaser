@@ -1,0 +1,47 @@
+name: Backfill cases
+
+# Runs the ingest pipeline over each library case's window (every 10 min), so case replays
+# show tracked storms. Each case runs in order (runs seed the next one's ids); cases run in
+# parallel. Re-running is safe: a run time's output is replaced, not duplicated.
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: 'Case id from data/cases.json, or "all"'
+        required: true
+        default: all
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - 2011-04-27-super-outbreak-al
+          - 2013-05-20-moore-ok
+          - 2020-08-10-iowa-derecho
+          - 2021-12-10-mayfield-ky
+          - 2024-05-06-oklahoma
+    defaults:
+      run:
+        working-directory: ingest
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: stormchaser-data
+      NWS_USER_AGENT_CONTACT: ${{ secrets.NWS_USER_AGENT_CONTACT }}
+    steps:
+      - uses: actions/checkout@v7
+        if: inputs.case == 'all' || inputs.case == matrix.case
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: inputs.case == 'all' || inputs.case == matrix.case
+        with:
+          enable-cache: true
+      - run: uv sync --no-dev
+        if: inputs.case == 'all' || inputs.case == matrix.case
+      - name: Backfill ${{ matrix.case }}
+        if: inputs.case == 'all' || inputs.case == matrix.case
+        run: uv run stormchaser-ingest --case "${{ matrix.case }}"

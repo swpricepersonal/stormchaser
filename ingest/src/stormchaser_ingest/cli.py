@@ -56,12 +56,30 @@ def add_to_index(index: dict | None, valid_time: datetime, events: list[dict]) -
 def previous_state(pub: Publisher, valid_time: datetime, live: bool) -> dict:
     if live:
         return pub.get_json("live/state.json") or {}
-    # Replay/backfill: the latest earlier run of the same day, if recent enough.
-    index = pub.get_json(run_keys(valid_time)[2]) or {}
-    earlier = [r for r in index.get("runs", []) if r["t"] < iso(valid_time)]
-    if not earlier or valid_time - parse_valid_time(earlier[-1]["t"]) > STATE_MAX_AGE:
-        return {}
-    return pub.get_json(earlier[-1]["key"].replace(".json", ".state.json")) or {}
+    # Replay/backfill: the latest earlier run (same day, or the day before across midnight),
+    # if recent enough.
+    for day in (valid_time, valid_time - STATE_MAX_AGE):
+        index = pub.get_json(run_keys(day)[2]) or {}
+        earlier = [r for r in index.get("runs", []) if r["t"] < iso(valid_time)]
+        if earlier:
+            if valid_time - parse_valid_time(earlier[-1]["t"]) > STATE_MAX_AGE:
+                return {}
+            return pub.get_json(earlier[-1]["key"].replace(".json", ".state.json")) or {}
+    return {}
+
+
+CASES = Path(__file__).resolve().parents[3] / "data" / "cases.json"
+
+
+def backfill_times(start: datetime, end: datetime, step_min: int) -> list[datetime]:
+    """Run times from start to end inclusive, on step_min boundaries."""
+    t = start.replace(second=0, microsecond=0)
+    t -= timedelta(minutes=t.minute % step_min)
+    out = []
+    while t <= end:
+        out.append(t)
+        t += timedelta(minutes=step_min)
+    return out
 
 
 DRIFT_LOG_KEY = "ops/cron-drift.json"
@@ -206,17 +224,46 @@ def run(valid_time: datetime) -> dict:
     return status
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="stormchaser-ingest")
-    ap.add_argument("--valid-time", help="ISO-8601 UTC time to ingest (default: now)")
-    args = ap.parse_args(argv)
-    status = run(parse_valid_time(args.valid_time))
+def _print(status: dict) -> None:
     msgs = "; ".join(f"{x['source']}: {x['message']}" for x in status["sources"])
     print(
         f"[{status['run_started']}] valid={status['valid_time']} ok={status['ok']} "
         f"{status['counts']['events']} events, {status['counts']['cells']} cells ({msgs}) "
-        f"in {status['timings_ms']} -> {status['target']}"
+        f"in {status['timings_ms']} -> {status['target']}",
+        flush=True,
     )
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="stormchaser-ingest")
+    ap.add_argument("--valid-time", help="ISO-8601 UTC time to ingest (default: now)")
+    ap.add_argument("--case", help="backfill a library case's whole window (id from cases.json)")
+    ap.add_argument("--from", dest="start", help="backfill from this ISO time ...")
+    ap.add_argument("--to", dest="end", help="... to this ISO time (inclusive)")
+    ap.add_argument("--step", type=int, default=10, help="backfill step in minutes (default 10)")
+    args = ap.parse_args(argv)
+
+    if args.case or args.start:
+        if args.case:
+            cases = {c["id"]: c for c in json.loads(CASES.read_text())["cases"]}
+            if args.case not in cases:
+                ap.error(f"unknown case {args.case!r}; known: {', '.join(cases)}")
+            start = parse_valid_time(cases[args.case]["start"])
+            end = parse_valid_time(cases[args.case]["end"])
+        else:
+            start, end = parse_valid_time(args.start), parse_valid_time(args.end)
+        times = backfill_times(start, end, args.step)
+        print(f"backfill {len(times)} runs {iso(times[0])} .. {iso(times[-1])}", flush=True)
+        failed = 0
+        for t in times:  # in order: each run seeds the next one's ids
+            status = run(t)
+            _print(status)
+            failed += not status["ok"]
+        print(f"backfill done: {len(times) - failed}/{len(times)} runs fully ok")
+        return 0 if failed == 0 else 1
+
+    status = run(parse_valid_time(args.valid_time))
+    _print(status)
     return 0 if status["ok"] else 1
 
 

@@ -442,4 +442,4 @@ Build order:
 | Ingest job | ✅ Done | Each run tracks 90 min of national cells (ids carried over in `state.json`) and publishes `events.json`; ~5 s live, ~9 s for a busy archive time. |
 | 4. History + API | ✅ Done | Every run is kept at `runs/YYYYMMDD/HHMMZ.json` with a day index (`index/YYYYMMDD.json`, scores per run). Worker: `GET /events[?t=]`, `/events/:id[?t=]`, `/events/:id/history?from=&to=`. Uses R2 only; D1 is not needed yet. |
 | 5. Front end | ✅ Done | Top storms list, storm drawer (score breakdown, stats, cells), **Storm cells** layer (position, path, 30-min projection, colour by threat over the last 15 min of scans), click to select, fly-to, Follow cell. Replay shows the run in force at the clock time (runs are 10 min apart). |
-| 6. Case backfill | ⏳ Next | Run the pipeline over each library case's window so replays show storms (verified locally for Moore 19:30–21:00Z). |
+| 6. Case backfill | ✅ Done | `stormchaser-ingest --case <id>` (or `--from/--to`) runs every 10 min over a window in order; the **Backfill cases** workflow runs all five cases in parallel. Ids carry across midnight UTC. |

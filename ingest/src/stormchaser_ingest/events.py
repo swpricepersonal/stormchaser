@@ -7,6 +7,7 @@ breakdown is published, so the drawer can show why an event ranks where it does.
 """
 
 import math
+import re
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -65,6 +66,9 @@ def _near_track(cells: list[dict], lat: float, lon: float, t: datetime) -> bool:
 
 
 # Rough US regions for naming (first match wins).
+# Two-letter state codes only: marine and offshore reports carry blanks or zone names.
+_US_STATE = re.compile(r"^[A-Z]{2}$")
+
 REGIONS = [
     ("Hawaii", (-161, 18, -154, 23)),
     ("Alaska", (-180, 51, -129, 72)),
@@ -307,7 +311,7 @@ def build_events(
         lats, lons = [p[0] for p in pts], [p[1] for p in pts]
         clat, clon = _centroid(pts)
         region = region_of(clat, clon)
-        states = sorted({r["state"] for r in ev_reports if r.get("state")})
+        states = sorted({r["state"] for r in ev_reports if _US_STATE.match(r.get("state") or "")})
         tornadic = any(report_kind(r) == "tornado" for r in ev_reports) or any(
             w["event"] == "Tornado Warning" for w in ev_warnings
         )
