@@ -41,7 +41,10 @@ export function CamImage({
       className={`cam-img ${size}`}
       src={src}
       alt={cam.title}
-      loading="lazy"
+      loading={size === 'thumb' ? 'lazy' : 'eager'}
+      // Reserve the image's space so the viewer doesn't collapse while it loads.
+      width={dims?.width}
+      height={dims?.height}
       referrerPolicy="no-referrer"
       // Never stretch past the image's own size (Windy terms).
       style={dims ? { maxWidth: dims.width, maxHeight: dims.height } : undefined}
