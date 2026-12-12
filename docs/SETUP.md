@@ -171,9 +171,14 @@ close spike 0.6 (median and worst delay, and skipped slots).
 
 ## Good to know
 
-- **GitHub disables scheduled workflows in public repos after 60 days with no commits.** A commit, or re-enabling the
-  workflow in the Actions tab, turns it back on.
-- **Later keys (Phase 3, not needed yet):** Windy Webcams API (https://api.windy.com/keys) and a YouTube Data API v3
-  key (Google Cloud console). They go into the Worker with `npx wrangler secret put WINDY_API_KEY` and
+- **Timed ingest runs come from the API Worker's cron, not GitHub's `schedule:`** (which never fired for this repo).
+  Every 10 minutes the Worker dispatches `ingest.yml` through the GitHub API. It needs a token:
+  1. GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+  2. Repository access: **Only select repositories** → `stormchaser`. Permissions → Repository → **Actions: Read and
+     write** (nothing else). Pick the longest expiry offered and note the date: when it expires, ingest stops.
+  3. In `workers/api`: `npx wrangler secret put GITHUB_DISPATCH_TOKEN` and paste it.
+  Check it works: the Actions tab shows an "Ingest" run every 10 minutes, and `/status` updates.
+- **Phase 3 keys:** Windy Webcams API (https://api.windy.com/keys, set) and a YouTube Data API v3
+  key (Google Cloud console, not set yet). They go into the Worker with `npx wrangler secret put WINDY_API_KEY` and
   `npx wrangler secret put YOUTUBE_API_KEY`, run in `workers/api`.
 - **Local secrets** go in `workers/api/.dev.vars` (copy `.dev.vars.example`). The file is gitignored.

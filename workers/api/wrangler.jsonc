@@ -18,7 +18,11 @@
   ],
   "vars": {
     "ALLOWED_ORIGINS": "http://localhost:5173,https://stormchaser-25e.pages.dev",
+    "GITHUB_REPO": "swpricepersonal/stormchaser",
   },
+  // Starts the GitHub ingest workflow every 10 minutes (src/cron.ts); GitHub's own schedule
+  // never fired for this repo.
+  "triggers": { "crons": ["*/10 * * * *"] },
   // Secrets (set with `npx wrangler secret put NAME`, or .dev.vars locally):
-  //   WINDY_API_KEY, YOUTUBE_API_KEY, NWS_USER_AGENT_CONTACT (optional)
+  //   WINDY_API_KEY, YOUTUBE_API_KEY, GITHUB_DISPATCH_TOKEN, NWS_USER_AGENT_CONTACT (optional)
 }

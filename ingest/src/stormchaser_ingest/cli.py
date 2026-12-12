@@ -95,6 +95,14 @@ DRIFT_LOG_KEY = "ops/cron-drift.json"
 DRIFT_LOG_MAX = 1000
 
 
+def is_scheduled_run() -> bool:
+    """A timed run: GitHub's schedule, or a dispatch from the Worker cron (INGEST_SCHEDULED)."""
+    return (
+        os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+        or os.environ.get("INGEST_SCHEDULED", "").lower() == "true"
+    )
+
+
 def cron_slot(now: datetime, interval_min: int) -> datetime:
     """The cron slot this run belongs to: ``now`` floored to the schedule interval."""
     floored = now.replace(second=0, microsecond=0)
@@ -244,7 +252,7 @@ def run(valid_time: datetime) -> dict:
             "target": pub.target,
             "skipped": "radar cells unavailable; previous output kept",
         }
-        if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        if is_scheduled_run():
             interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
             status["cron"] = record_drift(pub, started, interval)
         if live:
@@ -276,7 +284,7 @@ def run(valid_time: datetime) -> dict:
         "bytes_published": size,
         "target": pub.target,
     }
-    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+    if is_scheduled_run():
         interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
         status["cron"] = record_drift(pub, started, interval)
     if live:

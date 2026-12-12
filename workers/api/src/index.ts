@@ -1,8 +1,9 @@
+import { type CronEnv, dispatchIngest } from './cron';
 import { handleEvents, handleLightning } from './events';
 import { handleProxy, type ProxyEnv } from './proxy';
 import { handleWebcams } from './webcams';
 
-export interface Env extends ProxyEnv {
+export interface Env extends ProxyEnv, CronEnv {
   DATA: R2Bucket;
   DB: D1Database;
   ALLOWED_ORIGINS: string;
@@ -100,5 +101,10 @@ export default {
     const res = await route(request, env, ctx);
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
     return res;
+  },
+
+  /** Cron trigger (wrangler.jsonc): start the ingest workflow. */
+  async scheduled(_controller, env, ctx): Promise<void> {
+    ctx.waitUntil(dispatchIngest(env).then(() => undefined));
   },
 } satisfies ExportedHandler<Env>;
