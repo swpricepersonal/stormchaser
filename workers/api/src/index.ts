@@ -18,7 +18,7 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
   const origin = request.headers.get('Origin') ?? '';
   const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
   const ok =
-    allowed.includes(origin) || /^https:\/\/[a-z0-9-]+\.stormchaser\.pages\.dev$/.test(origin);
+    allowed.includes(origin) || /^https:\/\/[a-z0-9-]+\.stormchaser-25e\.pages\.dev$/.test(origin);
   return ok
     ? {
         'Access-Control-Allow-Origin': origin,
