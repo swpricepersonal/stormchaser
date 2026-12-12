@@ -195,6 +195,28 @@ def run(valid_time: datetime) -> dict:
         "events": event_index(events),
     }
     events_key, state_key, index_key = run_keys(valid_time)
+    cells_ok = next(x["ok"] for x in h.sources if x["source"] == "radar_cells")
+    if not cells_ok:
+        # Without radar cells every storm would vanish (and lose its id next run). Keep the
+        # last good output instead: replay shows the previous run, live keeps its last list.
+        status = {
+            "ok": False,
+            "run_started": iso(started),
+            "valid_time": iso(valid_time),
+            "trigger": os.environ.get("GITHUB_EVENT_NAME", "local"),
+            "sources": h.sources,
+            "counts": {"cells": 0, "events": 0},
+            "timings_ms": h.timings,
+            "bytes_published": 0,
+            "target": pub.target,
+            "skipped": "radar cells unavailable; previous output kept",
+        }
+        if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+            interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
+            status["cron"] = record_drift(pub, started, interval)
+        if live:
+            pub.put_json("status.json", status, cache_seconds=30)
+        return status
     size = pub.put_json(events_key, events_payload, cache_seconds=86400)
     size += pub.put_json(state_key, new_state, cache_seconds=0)
     index = add_to_index(pub.get_json(index_key), valid_time, events)
