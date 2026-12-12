@@ -4,6 +4,7 @@ Follow the biggest storms on Earth in real time on a 3D globe: satellite, radar,
 streams and lightning around each storm. Personal project; open data only.
 
 - Plan: [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) (Phase 0 status in §11)
+- Account setup and deploy: [docs/SETUP.md](docs/SETUP.md)
 - Data sources and how to reach them: [docs/data-access.md](docs/data-access.md)
 - Spike notes: [docs/spikes/](docs/spikes/)
 - Archived test cases: [data/cases.json](data/cases.json)

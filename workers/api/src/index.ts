@@ -29,6 +29,23 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
     : {};
 }
 
+/**
+ * Serves an R2 object with its stored metadata. Ingest uploads JSON gzip-compressed with
+ * `Content-Encoding: gzip`, so the body is passed through as-is (`encodeBody: 'manual'`);
+ * without that the runtime would send compressed bytes the browser cannot read.
+ */
+function serveObject(obj: R2ObjectBody, cacheSeconds: number): Response {
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  headers.set('ETag', obj.httpEtag);
+  headers.set('Cache-Control', `public, max-age=${cacheSeconds}`);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  return new Response(obj.body, {
+    headers,
+    encodeBody: headers.has('Content-Encoding') ? 'manual' : 'automatic',
+  });
+}
+
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -46,9 +63,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       // Written by the ingest pipeline after each run (see ingest/).
       const obj = await env.DATA.get('status.json');
       if (!obj) return json({ ok: false, message: 'no ingest run yet' }, { status: 404 });
-      return new Response(obj.body, {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30' },
-      });
+      return serveObject(obj, 30);
     }
 
     default: {
@@ -60,11 +75,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
         }
         const obj = await env.DATA.get(key);
         if (!obj) return new Response('not found', { status: 404 });
-        const headers = new Headers();
-        obj.writeHttpMetadata(headers);
-        headers.set('ETag', obj.httpEtag);
-        headers.set('Cache-Control', 'public, max-age=60');
-        return new Response(obj.body, { headers });
+        return serveObject(obj, 60);
       }
       return new Response('not found', { status: 404 });
     }
@@ -75,9 +86,10 @@ export default {
   async fetch(request, env, ctx): Promise<Response> {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    // Every route returns a Response it built itself (mutable headers). Setting CORS headers in
+    // place, instead of copying the Response, keeps `encodeBody: 'manual'` intact.
     const res = await route(request, env, ctx);
-    const out = new Response(res.body, res);
-    for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
-    return out;
+    for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+    return res;
   },
 } satisfies ExportedHandler<Env>;
