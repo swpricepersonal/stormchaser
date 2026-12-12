@@ -19,6 +19,14 @@ from .events import build_events, event_index
 from .http import client
 from .publish import Publisher
 from .sources.cells import fetch_cells
+from .sources.lightning import (
+    FlashIndex,
+    NoLightningData,
+    annotate_flash_rates,
+    bin_start,
+    fetch_lightning,
+    merge_grids,
+)
 from .sources.reports import fetch_reports
 from .sources.warnings import fetch_warnings
 from .timeutil import is_live, iso, parse_valid_time
@@ -28,6 +36,7 @@ FEATURED = Path(__file__).resolve().parents[3] / "data" / "featured.json"
 # Cells are tracked over this much history each run (ids carry over via state.json).
 CELL_WINDOW = timedelta(minutes=90)
 REPORT_WINDOW = timedelta(hours=6)
+LIGHTNING_WINDOW = timedelta(minutes=10)
 # A run's state seeds the next one if it is at most this much older (replay backfills).
 STATE_MAX_AGE = timedelta(minutes=30)
 INDEX_MAX_RUNS = 24 * 60  # one per minute at most
@@ -169,6 +178,24 @@ def run(valid_time: datetime) -> dict:
             lambda r: f"{len(r)} reports",
             [],
         )
+        lightning_note = {"note": ""}
+
+        def lightning() -> dict:
+            try:
+                start = bin_start(valid_time - LIGHTNING_WINDOW)
+                return fetch_lightning(http, start, valid_time)
+            except NoLightningData as e:  # not an error: GLM starts in 2017
+                lightning_note["note"] = str(e)
+                return {}
+
+        new_flashes = h.run(
+            "lightning",
+            lightning,
+            lambda g: (
+                lightning_note["note"] or f"{sum(c[2] for b in g.values() for c in b):.0f} flashes"
+            ),
+            {},
+        )
         observations = h.run(
             "radar_cells",
             lambda: fetch_cells(http, valid_time - CELL_WINDOW, valid_time),
@@ -178,6 +205,11 @@ def run(valid_time: datetime) -> dict:
 
     t0 = time.perf_counter()
     cells = track_cells(observations, previous=state.get("cells", {}))
+    flash_grid = merge_grids(
+        state.get("lightning"), new_flashes, keep_after=valid_time - CELL_WINDOW - LIGHTNING_WINDOW
+    )
+    if flash_grid:
+        annotate_flash_rates(cells, FlashIndex(flash_grid))
     events = build_events(
         cells,
         warnings,
@@ -193,6 +225,7 @@ def run(valid_time: datetime) -> dict:
         "valid_time": iso(valid_time),
         "cells": member_index(cells),
         "events": event_index(events),
+        "lightning": flash_grid,
     }
     events_key, state_key, index_key = run_keys(valid_time)
     cells_ok = next(x["ok"] for x in h.sources if x["source"] == "radar_cells")
@@ -219,6 +252,10 @@ def run(valid_time: datetime) -> dict:
         return status
     size = pub.put_json(events_key, events_payload, cache_seconds=86400)
     size += pub.put_json(state_key, new_state, cache_seconds=0)
+    lightning_payload = {"valid_time": iso(valid_time), "bins": new_flashes}
+    size += pub.put_json(
+        events_key.replace(".json", ".lightning.json"), lightning_payload, cache_seconds=86400
+    )
     index = add_to_index(pub.get_json(index_key), valid_time, events)
     size += pub.put_json(index_key, index, cache_seconds=60)
     if live:
@@ -226,6 +263,7 @@ def run(valid_time: datetime) -> dict:
             "live/warnings.json", {"valid_time": iso(valid_time), "warnings": warnings}
         )
         size += pub.put_json("live/events.json", events_payload)
+        size += pub.put_json("live/lightning.json", lightning_payload)
         size += pub.put_json("live/state.json", new_state, cache_seconds=0)
     status = {
         "ok": all(s["ok"] for s in h.sources),

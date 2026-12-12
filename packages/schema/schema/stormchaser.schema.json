@@ -94,7 +94,7 @@
         },
         "lightning_rate_fpm": {
           "type": "number",
-          "description": "GLM flashes per minute"
+          "description": "GLM flashes per minute within 15 km (absent before 2017 or without data)"
         },
         "vil": {
           "type": "number",
@@ -366,6 +366,10 @@
           "type": "integer",
           "minimum": 0,
           "description": "Steps with a mesocyclone of strength rank 5 or more"
+        },
+        "max_flash_rate": {
+          "type": ["number", "null"],
+          "description": "Peak flashes per minute; null when no lightning data"
         }
       }
     },
@@ -406,6 +410,10 @@
         },
         "max_dbz": {
           "type": "number"
+        },
+        "max_flash_rate": {
+          "type": ["number", "null"],
+          "description": "Peak cell flash rate (flashes/min); null when no lightning data"
         }
       }
     },

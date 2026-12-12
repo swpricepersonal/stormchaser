@@ -1,4 +1,4 @@
-import { handleEvents } from './events';
+import { handleEvents, handleLightning } from './events';
 import { handleProxy, type ProxyEnv } from './proxy';
 
 export interface Env extends ProxyEnv {
@@ -71,6 +71,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       if (pathname === '/events' || pathname.startsWith('/events/')) {
         return handleEvents(new URL(request.url), env.DATA);
       }
+      if (pathname === '/lightning') return handleLightning(new URL(request.url), env.DATA);
       // Published ingest output, e.g. /data/events/latest.json
       if (pathname.startsWith('/data/')) {
         const key = pathname.slice('/data/'.length);

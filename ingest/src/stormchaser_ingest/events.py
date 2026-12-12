@@ -22,7 +22,16 @@ ACTIVE_WITHIN = timedelta(minutes=20)
 DECAYING_WITHIN = timedelta(minutes=90)
 MIN_SCORE = 0.08
 
-WEIGHTS = {"warnings": 0.30, "rotation": 0.25, "reports": 0.20, "hail": 0.10, "breadth": 0.15}
+WEIGHTS = {
+    "warnings": 0.27,
+    "rotation": 0.23,
+    "reports": 0.18,
+    "breadth": 0.13,
+    "lightning": 0.10,
+    "hail": 0.09,
+}
+# Lightning only counts where GLM data exists (2017 on); otherwise the other weights are
+# rescaled so older cases are not penalised.
 
 
 # ------------------------------------------------------------------ helpers
@@ -160,6 +169,8 @@ def _num(v) -> float:
 
 
 def score(cells: list[dict], warnings: list[dict], reports: list[dict]) -> dict[str, float]:
+    rates = [c["summary"].get("max_flash_rate") for c in cells]
+    flash = max((r for r in rates if r is not None), default=None)
     tvs_cells = sum(1 for c in cells if c["summary"]["tvs_steps"] >= 2)
     meso_cells = sum(1 for c in cells if c["summary"]["strong_meso_steps"] >= 3)
     hail_in = max([c["summary"]["max_hail_in"] for c in cells] + [0])
@@ -181,6 +192,7 @@ def score(cells: list[dict], warnings: list[dict], reports: list[dict]) -> dict[
         "reports": round(1 - math.exp(-rep / 15), 3),
         "hail": round(min(1.0, hail_in / 3), 3),
         "breadth": round(1 - math.exp(-(len(cells) / 30 + len(warnings) / 40)), 3),
+        **({"lightning": round(1 - math.exp(-flash / 25), 3)} if flash is not None else {}),
     }
 
 
@@ -195,7 +207,9 @@ def cell_score(s: dict) -> float:
 
 
 def total(breakdown: dict[str, float]) -> float:
-    return round(sum(WEIGHTS[k] * v for k, v in breakdown.items() if k in WEIGHTS), 3)
+    used = [k for k in breakdown if k in WEIGHTS]
+    weight = sum(WEIGHTS[k] for k in used)
+    return round(sum(WEIGHTS[k] * breakdown[k] for k in used) / weight, 3) if weight else 0.0
 
 
 # ------------------------------------------------------------------ clustering
@@ -269,6 +283,8 @@ def _schema_track_point(p: dict) -> dict:
         "tvs_flag": bool(p["tvs"]),
         "radar": p["radar"],
     }
+    if p.get("flash_rate") is not None:
+        out["lightning_rate_fpm"] = p["flash_rate"]
     if p.get("motion_from_deg") is not None and p.get("motion_kt"):
         out["motion_dir_deg"] = (p["motion_from_deg"] + 180) % 360
         out["motion_kt"] = p["motion_kt"]
@@ -411,6 +427,10 @@ def build_events(
                 "wind_reports": kinds.count("wind"),
                 "max_hail_in": max([c["summary"]["max_hail_in"] for c in group] + [0]),
                 "max_dbz": max(c["summary"]["max_dbz"] for c in group),
+                "max_flash_rate": max(
+                    (r for c in group if (r := c["summary"].get("max_flash_rate")) is not None),
+                    default=None,
+                ),
             },
             "warning_ids": sorted(w["id"] for w in ev_warnings),
             "alerts": alert_summaries(ev_warnings),

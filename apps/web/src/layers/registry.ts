@@ -3,6 +3,7 @@ import { radarLayer } from './imagery/radar';
 import type { LayerDef, LayerGroup } from './types';
 import { cellsLayer } from './vector/cells';
 import { hazardLayers } from './vector/hazards';
+import { lightningLayer } from './vector/lightning';
 import { stationsLayer } from './vector/stations';
 
 /**
@@ -15,6 +16,7 @@ export const LAYERS: LayerDef[] = [
   ...hazardLayers,
   cellsLayer,
   stationsLayer,
+  lightningLayer,
 ];
 
 export const GROUP_ORDER: LayerGroup[] = [

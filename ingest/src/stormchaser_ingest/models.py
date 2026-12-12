@@ -69,7 +69,10 @@ class CellTrackPoint(BaseModel):
     )
     rotation_flag: bool | None = None
     tvs_flag: bool | None = None
-    lightning_rate_fpm: float | None = Field(None, description='GLM flashes per minute')
+    lightning_rate_fpm: float | None = Field(
+        None,
+        description='GLM flashes per minute within 15 km (absent before 2017 or without data)',
+    )
     vil: float | None = Field(None, description='Vertically integrated liquid, kg/m^2')
     meso_rank: conint(ge=0) | None = Field(
         None, description='Mesocyclone strength rank from the radar (0 = none)'
@@ -135,6 +138,9 @@ class CellSummary(BaseModel):
     strong_meso_steps: conint(ge=0) | None = Field(
         None, description='Steps with a mesocyclone of strength rank 5 or more'
     )
+    max_flash_rate: float | None = Field(
+        None, description='Peak flashes per minute; null when no lightning data'
+    )
 
 
 class EventStats(BaseModel):
@@ -150,6 +156,10 @@ class EventStats(BaseModel):
     wind_reports: conint(ge=0) | None = None
     max_hail_in: float | None = None
     max_dbz: float | None = None
+    max_flash_rate: float | None = Field(
+        None,
+        description='Peak cell flash rate (flashes/min); null when no lightning data',
+    )
 
 
 class AlertSummary(BaseModel):

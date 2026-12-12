@@ -29,3 +29,33 @@ describe('stations', () => {
     expect(obAt(obs, 10 * 60 * 60_000)).toBeUndefined();
   });
 });
+
+describe('lightning', async () => {
+  const { visibleBins } = await import('../layers/vector/lightning');
+  const { flashSeries } = await import('../ui/FlashRateChart');
+  it('shows the last two 5-min bins at a time', () => {
+    const bins = {
+      '2021-12-11T03:05:00Z': [],
+      '2021-12-11T03:10:00Z': [],
+      '2021-12-11T03:15:00Z': [],
+    };
+    expect(visibleBins(bins, Date.parse('2021-12-11T03:17:00Z')).sort()).toEqual([
+      '2021-12-11T03:10:00Z',
+      '2021-12-11T03:15:00Z',
+    ]);
+  });
+  it('builds a flash-rate series up to the clock time', () => {
+    const cell = {
+      id: 'C1',
+      track: [
+        { t: '2021-12-11T03:00:00Z', lat: 0, lon: 0, lightning_rate_fpm: 12 },
+        { t: '2021-12-11T03:05:00Z', lat: 0, lon: 0 },
+        { t: '2021-12-11T03:10:00Z', lat: 0, lon: 0, lightning_rate_fpm: 30 },
+      ],
+    } as never;
+    expect(flashSeries(cell, Date.parse('2021-12-11T03:06:00Z'))).toEqual([
+      { t: Date.parse('2021-12-11T03:00:00Z'), v: 12 },
+    ]);
+    expect(flashSeries(cell, Date.parse('2021-12-11T03:20:00Z'))).toHaveLength(2);
+  });
+});

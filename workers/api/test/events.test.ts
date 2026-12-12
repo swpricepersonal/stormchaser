@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dayKey, handleEvents, parseTime, pickRun, type RunEntry } from '../src/events';
+import {
+  dayKey,
+  handleEvents,
+  handleLightning,
+  parseTime,
+  pickRun,
+  type RunEntry,
+} from '../src/events';
 
 const run = (t: string, events: RunEntry['events'] = []): RunEntry => ({
   t,
@@ -91,5 +98,25 @@ describe('/events', () => {
   it('rejects bad input', async () => {
     expect((await get('/events?t=garbage')).status).toBe(400);
     expect((await get('/events/a%20b')).status).toBe(400);
+  });
+});
+
+describe('/lightning', () => {
+  const data = bucket({
+    'live/lightning.json': { valid_time: '2026-12-12T20:00:00Z', bins: {} },
+    'index/20211211.json': { runs: [run('2021-12-11T03:20:00Z')] },
+    'runs/20211211/0320Z.lightning.json': {
+      valid_time: '2021-12-11T03:20:00Z',
+      bins: { '2021-12-11T03:15:00Z': [[36.7, -88.6, 12]] },
+    },
+  });
+  const get = async (path: string) =>
+    (await handleLightning(new URL('https://api.test' + path), data)).json();
+  it('serves the run in force at t, or live', async () => {
+    expect(await get('/lightning?t=2021-12-11T03:25Z')).toMatchObject({
+      valid_time: '2021-12-11T03:20:00Z',
+    });
+    expect(await get('/lightning')).toMatchObject({ valid_time: '2026-12-12T20:00:00Z' });
+    expect(await get('/lightning?t=2010-01-01T00:00Z')).toEqual({ valid_time: null, bins: {} });
   });
 });

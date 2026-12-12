@@ -146,7 +146,7 @@ export interface CellTrackPoint {
   rotation_flag?: boolean;
   tvs_flag?: boolean;
   /**
-   * GLM flashes per minute
+   * GLM flashes per minute within 15 km (absent before 2017 or without data)
    */
   lightning_rate_fpm?: number;
   /**
@@ -179,6 +179,10 @@ export interface CellSummary {
    * Steps with a mesocyclone of strength rank 5 or more
    */
   strong_meso_steps?: number;
+  /**
+   * Peak flashes per minute; null when no lightning data
+   */
+  max_flash_rate?: number | null;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema
@@ -211,6 +215,10 @@ export interface EventStats {
   wind_reports?: number;
   max_hail_in?: number;
   max_dbz?: number;
+  /**
+   * Peak cell flash rate (flashes/min); null when no lightning data
+   */
+  max_flash_rate?: number | null;
 }
 /**
  * This interface was referenced by `Stormchaser`'s JSON-Schema

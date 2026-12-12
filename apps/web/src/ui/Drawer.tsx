@@ -11,6 +11,7 @@ import {
 import type { Cell, StormEvent } from '../storms/types';
 import { hhmmZ } from '../time/timeUtils';
 import { AlertsList } from './AlertsSection';
+import { FlashRateChart } from './FlashRateChart';
 import { StationsList } from './StationsSection';
 import { useUi } from './uiStore';
 import './Drawer.css';
@@ -103,6 +104,7 @@ function CellRow({ c, eventId, selected }: { c: Cell; eventId: string; selected:
           <span className="cell-meta mono">
             {motionText(last)} · {sm?.max_dbz ?? '–'} dBZ
             {sm?.max_hail_in ? ` · ${sm.max_hail_in.toFixed(2)}″` : ''}
+            {last?.lightning_rate_fpm ? ` · ⚡${Math.round(last.lightning_rate_fpm)}/min` : ''}
           </span>
         </span>
         <span className="cell-flags mono">
@@ -124,6 +126,7 @@ export function Drawer() {
   const selectedCellId = useEvents((s) => s.selectedCellId);
   const following = useEvents((s) => s.following);
   const cells = event?.cells ?? [];
+  const selectedCell = cells.find((c) => c.id === selectedCellId);
   return (
     <aside className={`drawer panel${open ? ' open' : ''}`} aria-label="Storm details">
       <button
@@ -164,6 +167,7 @@ export function Drawer() {
                   </button>
                 </div>
               )}
+              {selectedCell && <FlashRateChart cell={selectedCell} />}
               <ul className="cell-list">
                 {cells.slice(0, 25).map((c) => (
                   <CellRow key={c.id} c={c} eventId={event.id} selected={c.id === selectedCellId} />

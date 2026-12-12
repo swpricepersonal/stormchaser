@@ -7,6 +7,7 @@
  *   GET /events[?t=ISO]           events at time t (newest run at or before t, ≤ 30 min old)
  *   GET /events/:id[?t=ISO]       one event, full detail
  *   GET /events/:id/history?from=&to=   score/status per run (≤ 3 days)
+ *   GET /lightning[?t=ISO]        gridded GLM flashes of the same run (last 10-15 min)
  */
 
 export interface RunEntry {
@@ -121,4 +122,20 @@ export async function handleEvents(url: URL, bucket: R2Bucket): Promise<Response
   return event
     ? json({ valid_time: file!.valid_time, event }, 200, cache)
     : json({ error: 'not found' }, 404, 30);
+}
+
+/** Gridded GLM flashes published with each run (`runs/.../HHMMZ.lightning.json`). */
+export async function handleLightning(url: URL, bucket: R2Bucket): Promise<Response> {
+  const tParam = url.searchParams.get('t');
+  const t = parseTime(tParam);
+  if (tParam && t === undefined) return json({ error: 'bad t' }, 400);
+  let key = 'live/lightning.json';
+  if (t !== undefined) {
+    const run = await runAt(bucket, t);
+    if (!run) return json({ valid_time: null, bins: {} }, 200, 30);
+    key = run.key.replace(/\.json$/, '.lightning.json');
+  }
+  const file = await readJson<{ valid_time: string; bins: Record<string, unknown> }>(bucket, key);
+  const cache = t !== undefined && t < Date.now() - 3600_000 ? 3600 : 60;
+  return json(file ?? { valid_time: null, bins: {} }, 200, file ? cache : 30);
 }

@@ -450,6 +450,7 @@ Build order:
 |---|---|---|
 | 3.1 Drawer: Overview, Cells, Alerts | ✅ Done | Ingest attaches an `alerts` summary per event (office, areas, times, impact tags, level, full-text link). Active warnings first, expired dimmed. |
 | 3.2 Stations | ✅ Done | IEM ASOS, browser-side (CORS): the 10 stations nearest the selected cell (or event centre) within 200 km, from the event's states. Globe: wind barbs + temperature at the clock time. Drawer: latest reading, distance/bearing, 3-h charts (temp/dew, wind/gust, pressure) and the raw METAR. Small SVG charts instead of uPlot. NDBC buoys not yet added. |
-| 3.3–3.8 | ⏳ Next | Lightning (GLM), source pins, webcams (needs a Windy key), streams (needs a YouTube key), monitor wall, PWA. |
+| 3.5 Lightning | ✅ Done | GLM L2 flashes from NOAA's AWS buckets (East: G16→G19, West: G17→G18; East keeps flashes east of 105°W). Each run fetches 10–15 min (~3 s), grids to 0.05° × 5-min bins, keeps 100 min of bins in state, and sets each track point's `lightning_rate_fpm` (flashes/min within 15 km). Score gains a `lightning` component (weight 0.10, 1−e^(−peak/25)); without GLM data (before 2017) the weights are rescaled. Worker `GET /lightning[?t=]`; globe layer (point primitives, newest two bins); flash-rate chart for the selected cell. |
+| 3.3, 3.4, 3.6–3.8 | ⏳ Next | Source pins, webcams (needs a Windy key), streams (needs a YouTube key), monitor wall, PWA. |
 
 Known issue: single-linkage clustering can chain storms across several states (e.g. the Moore event also takes in Kansas and Missouri warnings). Tune `LINK_KM` / require overlap in time before the MVP.
