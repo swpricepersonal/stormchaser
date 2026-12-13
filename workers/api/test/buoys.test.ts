@@ -20,7 +20,23 @@ const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as Execut
 function memCache(): Cache {
   const m = new Map<string, Response>();
   return {
-    match: async (r: Request) => m.get(r.url)?.clone(),
+    // Like the Workers cache, hits have immutable headers.
+    match: async (r: Request) => {
+      const hit = m.get(r.url)?.clone();
+      if (!hit) return undefined;
+      const frozen = new Response(hit.body, hit);
+      Object.defineProperty(frozen, 'headers', {
+        value: new Proxy(frozen.headers, {
+          get: (h, k) =>
+            k === 'set'
+              ? () => {
+                  throw new TypeError('immutable');
+                }
+              : (Reflect.get(h, k).bind?.(h) ?? Reflect.get(h, k)),
+        }),
+      });
+      return frozen;
+    },
     put: async (r: Request, res: Response) => void m.set(r.url, res.clone()),
   } as unknown as Cache;
 }
@@ -90,6 +106,16 @@ describe('buoys', () => {
     );
     expect(((await obs.json()) as { obs: unknown[] }).obs).toHaveLength(2); // 01:00 and 00:50 (window starts 22:00)
     expect(calls.find((c) => c.url.endsWith('42001.txt'))!.range).toMatch(/^bytes=0-\d+$/);
+
+    const again = await handleBuoys(
+      new Request(`https://x/buoys/42001/obs?from=${NOW - 3 * 3_600_000}&to=${NOW}`),
+      ctx,
+      fetcher,
+      cache,
+      NOW,
+    );
+    again.headers.set('Access-Control-Allow-Origin', '*'); // what index.ts does
+    expect(((await again.json()) as { obs: unknown[] }).obs).toHaveLength(2);
 
     const missing = await handleBuoys(
       new Request(`https://x/buoys/ZZZZ1/obs?to=${NOW}`),

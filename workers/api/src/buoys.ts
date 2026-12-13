@@ -180,7 +180,8 @@ async function cached(
 ): Promise<Response> {
   const req = new Request(key);
   const hit = await cache.match(req);
-  if (hit) return hit;
+  // Copy: a cached Response has immutable headers, and index.ts adds CORS headers in place.
+  if (hit) return new Response(hit.body, hit);
   const res = json(await make(), 200, ttl);
   ctx.waitUntil(cache.put(req, res.clone()));
   return res;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barbParts } from './barbs';
-import { bearingDeg, datesCovering, distanceKm } from './geo';
+import { bearingDeg, datesCovering, distanceKm, statesNear } from './geo';
 import { buoysAvailable } from './api';
 import { obAt, obSummary } from './stationsStore';
 
@@ -73,5 +73,13 @@ describe('buoys', () => {
     expect(obSummary({ t: 0, tmpf: 68.4, dwpf: 66, sknt: 2, wvht: 4.9 })).toBe(
       '68°/66° · 2 kt · waves 4.9 ft',
     );
+  });
+});
+
+describe('statesNear', () => {
+  it('finds the networks that can hold nearby stations, offshore too', () => {
+    expect(statesNear(29.05, -95.3, 200).sort()).toEqual(['LA', 'TX']); // off Freeport, TX
+    expect(statesNear(35.3, -97.5, 200).sort()).toEqual(['KS', 'OK', 'TX']); // Moore, OK
+    expect(statesNear(45, -40, 200)).toEqual([]); // mid-Atlantic
   });
 });

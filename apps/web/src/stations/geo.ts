@@ -1,3 +1,5 @@
+import { ASOS_EXTENTS } from './states';
+
 const R = 6371;
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -29,4 +31,15 @@ export function datesCovering(start: number, end: number): string[] {
   for (let t = start - 10 * HOUR; t <= end - 4 * HOUR; t += 6 * HOUR) out.add(day(t));
   out.add(day(end - 4 * HOUR));
   return [...out];
+}
+
+/** States whose ASOS stations could lie within `km` of a point (nearest point of each extent). */
+export function statesNear(lat: number, lon: number, km: number): string[] {
+  return Object.entries(ASOS_EXTENTS)
+    .filter(([, [w, s, e, n]]) => {
+      const cl = Math.min(Math.max(lat, s), n);
+      const co = Math.min(Math.max(lon, w), e);
+      return distanceKm(lat, lon, cl, co) <= km;
+    })
+    .map(([st]) => st);
 }

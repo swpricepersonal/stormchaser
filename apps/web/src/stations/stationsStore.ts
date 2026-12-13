@@ -11,7 +11,7 @@ import {
   fetchNetwork,
   fetchStationObs,
 } from './api';
-import { bearingDeg, datesCovering, distanceKm } from './geo';
+import { bearingDeg, datesCovering, distanceKm, statesNear } from './geo';
 
 const TEN_MIN = 600_000;
 import { Cartographic } from 'cesium';
@@ -114,7 +114,10 @@ export function startStationsSync(): () => void {
     obsKey = oKey;
     useStations.setState({ anchor, state: 'loading' });
 
-    const states = e.states?.length ? e.states : [];
+    // States near the anchor, plus the event's own (cached per state, so extras are cheap).
+    const states = [
+      ...new Set([...statesNear(anchor.lat, anchor.lon, MAX_KM), ...(e.states ?? [])]),
+    ];
     const [asos, buoys] = await Promise.all([
       Promise.all(states.map(fetchNetwork)).then((n) => n.flat()),
       buoysAvailable(time) ? fetchBuoys(anchor.lat, anchor.lon, MAX_KM) : Promise.resolve([]),
