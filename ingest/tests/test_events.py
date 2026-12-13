@@ -70,10 +70,12 @@ def test_moore_event_contains_the_moore_cell(all_events):
 T0 = datetime(2026, 5, 1, 20, tzinfo=UTC)
 
 
-def cell(cid: str, lat: float, lon: float, *, tvs=0, meso=0, hail=0.0, dbz=60.0, steps=8) -> dict:
+def cell(
+    cid: str, lat: float, lon: float, *, tvs=0, meso=0, hail=0.0, dbz=60.0, steps=8, start=T0
+) -> dict:
     track = []
     for i in range(steps):
-        t = T0 + timedelta(minutes=5 * i)
+        t = start + timedelta(minutes=5 * i)
         track.append(
             {
                 "t": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -126,6 +128,29 @@ def test_distant_storms_form_separate_events_ranked_by_severity():
     assert [c["id"] for c in events[0]["cells"]] == ["Ca", "Cb"]
     assert events[0]["score"] > events[1]["score"]
     assert events[0]["status"] == "active"
+
+
+def test_nearby_concurrent_storms_join_one_event():
+    # ~55 km apart at the same time
+    cells = [cell("Ca", 35.3, -97.5, meso=6, hail=1.5), cell("Cb", 35.6, -97.0, meso=6, hail=1.5)]
+    assert len(build_events(cells, [], [], NOW)) == 1
+
+
+def test_storms_100_km_apart_stay_separate():
+    # ~100 km apart at the same time (each passes the other's earlier spots, which must not count)
+    cells = [cell("Ca", 35.3, -97.5, meso=6, hail=1.5), cell("Cb", 35.3, -96.4, meso=6, hail=1.5)]
+    assert len(build_events(cells, [], [], NOW)) == 2
+
+
+def test_later_storm_over_the_same_ground_is_a_new_event():
+    """No chaining through time: a storm 2 h later along an earlier storm's path stays apart."""
+    later = T0 + timedelta(hours=2)
+    cells = [
+        cell("Ca", 35.3, -97.5, meso=6, hail=1.5),
+        cell("Cb", 35.4, -97.3, meso=6, hail=1.5, start=later),
+    ]
+    events = build_events(cells, [], [], later + timedelta(minutes=40))
+    assert len(events) == 2
 
 
 def test_weak_storms_are_not_events():

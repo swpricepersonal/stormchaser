@@ -1,9 +1,10 @@
 """Group tracked cells, warnings and reports into storm events, then score and name them.
 
 Plan §4.3-4.4. An event is a set of significant cells linked by space and time (single
-linkage: two cells join when their tracks come within ``LINK_KM`` within ``LINK_TIME``),
-plus the warnings and storm reports in their area. Each score component is 0..1 and the
-breakdown is published, so the drawer can show why an event ranks where it does.
+linkage: two cells join when they are within ``LINK_KM`` of each other at the same time,
+scans up to ``LINK_TIME`` apart), plus the warnings and storm reports in their area. Each
+score component is 0..1 and the breakdown is published, so the drawer can show why an event
+ranks where it does.
 """
 
 import math
@@ -14,8 +15,11 @@ from datetime import datetime, timedelta
 from .timeutil import iso, parse_valid_time
 from .tracking import km, roughly_within
 
-LINK_KM = 150.0
-LINK_TIME = timedelta(hours=3)
+# Tuned on the five library cases with national cells (2026-12-13): 150 km / 3 h chained
+# separate systems across several states (Moore took in KS/MO/TX; 7 May 2024 ran IA→OK).
+# Cells must be close at the same time (10 min allows for unsynchronised radar scans).
+LINK_KM = 80.0
+LINK_TIME = timedelta(minutes=10)
 ATTACH_KM = 60.0  # reports/warnings this close to a cell track belong to its event
 ATTACH_TIME = timedelta(minutes=45)
 ACTIVE_WITHIN = timedelta(minutes=20)
@@ -225,8 +229,9 @@ def cluster(cells: list[dict]) -> list[list[dict]]:
             i = parent[i]
         return i
 
-    # Coarse samples of each track (every ~15 min) keep this fast for big outbreaks.
-    samples = [c["track"][:: max(1, len(c["track"]) // 8)] + c["track"][-1:] for c in cells]
+    # Every scan: positions are compared at (nearly) the same time, and scans from different
+    # radars are not synchronised, so coarse samples would miss concurrent near-passes.
+    samples = [c["track"] for c in cells]
     pad = LINK_KM / 111.0
     boxes = [
         (
