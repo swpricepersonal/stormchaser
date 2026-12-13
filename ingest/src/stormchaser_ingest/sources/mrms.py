@@ -30,6 +30,11 @@ BUCKET = "https://noaa-mrms-pds.s3.amazonaws.com/"
 MRMS_START = datetime(2020, 10, 15, tzinfo=UTC)
 WINDOWS = (30, 60, 120, 240, 360, 1440)  # minutes; the products that exist on AWS
 MAX_FILE_AGE = timedelta(minutes=12)
+# Windows of 2 h and longer are only written every 30 minutes (30 and 60 min every 2 minutes).
+# Those are topped up with the current 30-minute file, so the swath reaches the clock time.
+SPARSE_FROM = 120
+SPARSE_MAX_AGE = timedelta(minutes=32)
+FRESH_WINDOW = 30
 PAD_DEG = 0.3  # around the event box: swaths reach a bit past the cells' tracked positions
 MAX_PX = 1500  # longest side of an output image; bigger crops are max-pooled
 MAX_EVENTS = 12
@@ -106,9 +111,11 @@ def _list(http: httpx.Client, product: str, day: datetime, after: str | None) ->
     return re.findall(r"<Key>([^<]+)</Key>", r.text)
 
 
-def latest_key(http: httpx.Client, product: str, t: datetime) -> str:
-    """The newest file at or before ``t`` (at most MAX_FILE_AGE old)."""
-    earliest = t - MAX_FILE_AGE
+def latest_key(
+    http: httpx.Client, product: str, t: datetime, max_age: timedelta = MAX_FILE_AGE
+) -> str:
+    """The newest file at or before ``t`` (at most ``max_age`` old)."""
+    earliest = t - max_age
     keys: list[str] = []
     for day in sorted({earliest.date(), t.date()}):
         d = datetime(day.year, day.month, day.day, tzinfo=UTC)
@@ -120,7 +127,7 @@ def latest_key(http: httpx.Client, product: str, t: datetime) -> str:
         keys += _list(http, product, d, after)
     ok = [(ft, k) for k in keys if (ft := file_time(k)) and earliest <= ft <= t]
     if not ok:
-        raise NoMrmsData(f"no {product} file in the {MAX_FILE_AGE} before {t:%Y-%m-%d %H:%MZ}")
+        raise NoMrmsData(f"no {product} file in the {max_age} before {t:%Y-%m-%d %H:%MZ}")
     return max(ok)[1]
 
 
@@ -264,32 +271,48 @@ def build_swaths(
     index: dict[str, dict] = {e["id"]: {} for e in top}
     images: dict[str, bytes] = {}
     errors: list[str] = []
-    for w, group in sorted(by_window.items()):
-        for kind, pattern in PRODUCTS.items():
-            product = pattern.format(w=w)
+    grids: dict[str, tuple[Grid, datetime | None] | None] = {}
+
+    def load(product: str, max_age: timedelta) -> tuple[Grid, datetime | None] | None:
+        """Newest grid of a product (decoded once per run); None, noted, if unavailable."""
+        if product not in grids:
             try:
-                key = latest_key(http, product, valid_time)
+                key = latest_key(http, product, valid_time, max_age)
                 r = http.get(BUCKET + key)
                 r.raise_for_status()
-                grid = decode(r.content)
+                grids[product] = (decode(r.content), file_time(key))
             except (NoMrmsData, httpx.HTTPError, ValueError) as err:
                 errors.append(f"{product}: {err}")
+                grids[product] = None
+        return grids[product]
+
+    for w, group in sorted(by_window.items()):
+        for kind, pattern in PRODUCTS.items():
+            sparse = w >= SPARSE_FROM
+            main = load(pattern.format(w=w), SPARSE_MAX_AGE if sparse else MAX_FILE_AGE)
+            fresh = load(pattern.format(w=FRESH_WINDOW), MAX_FILE_AGE) if sparse else None
+            if main is None:
                 continue
-            ft = file_time(key)
+            grid, ft = main
             for e in group:
                 c = crop(grid, e["bbox"])
                 if c is None:
                     continue
+                values = c.values
+                if fresh is not None:
+                    top_up = crop(fresh[0], e["bbox"])
+                    if top_up is not None and top_up.values.shape == values.shape:
+                        values = np.maximum(values, top_up.values)
+                        ft = fresh[1] or ft
                 img_key = f"{key_prefix}/{e['id']}-{kind}.png"
-                images[img_key] = to_png(colorize(c.values, kind))
+                images[img_key] = to_png(colorize(values, kind))
                 index[e["id"]]["window_min"] = w
                 index[e["id"]][kind] = {
                     "key": img_key,
                     "rect": list(c.rect),
                     "time": ft.strftime("%Y-%m-%dT%H:%M:%SZ") if ft else None,
-                    "peak": peak(c.values, kind),
+                    "peak": peak(values, kind),
                 }
-            del grid
     if errors and not images:
         raise NoMrmsData("; ".join(errors)[:280])
     return {k: v for k, v in index.items() if v}, images

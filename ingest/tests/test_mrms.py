@@ -115,3 +115,43 @@ def test_latest_key_picks_the_newest_file_before_t():
 def test_older_cases_have_no_swaths():
     with pytest.raises(mrms.NoMrmsData):
         mrms.build_swaths(None, datetime(2013, 5, 20, 20, tzinfo=UTC), [], "x")  # type: ignore[arg-type]
+
+
+def test_long_windows_are_topped_up_with_the_current_30_min_file(monkeypatch):
+    """2 h+ products come every 30 min: a 20-min-old one is used, maxed with the 30-min file."""
+    old = np.zeros((300, 300), dtype=np.uint8)
+    old[50, 50] = 20  # early in the storm's life
+    new = np.zeros((300, 300), dtype=np.uint8)
+    new[60, 60] = 30  # the last few minutes
+    t = datetime(2021, 12, 11, 3, 20, tzinfo=UTC)
+
+    def key(w: int, hhmmss: str) -> str:
+        p = f"RotationTrack{w}min_00.50"
+        return f"CONUS/{p}/20211211/MRMS_{p}_20211211-{hhmmss}.grib2.gz"
+
+    files = {key(120, "030000"): old, key(30, "032000"): new}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/":
+            prefix = req.url.params["prefix"]
+            keys = [k for k in files if k.startswith(prefix)]
+            return httpx.Response(200, text="".join(f"<Key>{k}</Key>" for k in keys))
+        key = req.url.path.lstrip("/")
+        if key in files:
+            return httpx.Response(200, content=grib2(files[key], lat0=37.0, lon0=270.0))
+        return httpx.Response(404)
+
+    http = RetryingClient(transport=httpx.MockTransport(handler), backoff=0)
+    monkeypatch.setattr(mrms, "PRODUCTS", {"rot": "RotationTrack{w}min_00.50"})
+    event = {
+        "id": "E1",
+        "score": 50,
+        "start": "2021-12-11T02:00:00Z",
+        "bbox": [-89.8, 34.5, -88.0, 36.8],
+    }
+    index, images = mrms.build_swaths(http, t, [event], "swaths/x")
+    rot = index["E1"]["rot"]
+    assert index["E1"]["window_min"] == 120
+    assert rot["peak"] == 0.03  # the fresh 30-min maximum made it in
+    assert rot["time"] == "2021-12-11T03:20:00Z"
+    assert list(images) == ["swaths/x/E1-rot.png"]
