@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Cartesian2,
   Cartesian3,
@@ -12,6 +12,7 @@ import {
   ScreenSpaceEventType,
   Terrain,
   Viewer,
+  type ContextOptions,
 } from 'cesium';
 import { pickWithout } from './unpickable';
 import { LayerManager } from '../layers/LayerManager';
@@ -33,14 +34,40 @@ if (ionToken) Ion.defaultAccessToken = ionToken;
 
 const HOME = Cartesian3.fromDegrees(-97, 33, 9_000_000);
 
+/**
+ * WebGL context settings to try in turn. Cesium asks for the high-performance GPU; on some
+ * two-GPU laptops Chrome then fails to create any context ("The browser supports WebGL, but
+ * initialization failed") although the browser's default GPU works. WebGL 1 is the last resort
+ * (wind particles need WebGL 2 and say so).
+ */
+const CONTEXT_ATTEMPTS: ContextOptions[] = [
+  {},
+  { webgl: { powerPreference: 'default' } },
+  { webgl: { powerPreference: 'low-power' } },
+  { requestWebgl1: true, webgl: { powerPreference: 'default' } },
+];
+
+function createViewer(container: HTMLElement, options: Viewer.ConstructorOptions): Viewer | null {
+  for (const contextOptions of CONTEXT_ATTEMPTS) {
+    try {
+      return new Viewer(container, { ...options, contextOptions });
+    } catch (e) {
+      console.warn('Globe: WebGL start failed with', contextOptions, e);
+      container.replaceChildren(); // drop the half-built widget before the next try
+    }
+  }
+  return null;
+}
+
 export function GlobeView() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const viewer = new Viewer(container, {
+    const viewer = createViewer(container, {
       baseLayer: new ImageryLayer(baseImagery(), {
         brightness: 0.55,
         saturation: 0.65,
@@ -62,6 +89,10 @@ export function GlobeView() {
       requestRenderMode: true,
       maximumRenderTimeChange: Infinity,
     });
+    if (!viewer) {
+      setFailed(true);
+      return;
+    }
 
     const { scene } = viewer;
     scene.backgroundColor = Color.fromCssColorString('#06080B');
@@ -154,5 +185,36 @@ export function GlobeView() {
     };
   }, []);
 
-  return <div ref={containerRef} className="globe" data-testid="globe" />;
+  return (
+    <>
+      <div ref={containerRef} className="globe" data-testid="globe" />
+      {failed && <GlobeFailed />}
+    </>
+  );
+}
+
+/** Shown when no WebGL context could be created: the rest of the app still works. */
+function GlobeFailed() {
+  return (
+    <div className="globe-failed" role="alert">
+      <h2>The 3D globe couldn’t start</h2>
+      <p>
+        Your browser didn’t let Stormchaser use the graphics card. Usually one of these fixes it:
+      </p>
+      <ol>
+        <li>
+          In Chrome or Edge settings, open <b>System</b> and turn on{' '}
+          <b>Use graphics acceleration when available</b>, then restart the browser.
+        </li>
+        <li>Quit the browser completely (all windows) and open Stormchaser again.</li>
+        <li>Update your graphics driver.</li>
+      </ol>
+      <p className="globe-failed-note">
+        The storm list, timeline and details still work without the globe.
+      </p>
+      <button type="button" onClick={() => location.reload()}>
+        Try again
+      </button>
+    </div>
+  );
 }
