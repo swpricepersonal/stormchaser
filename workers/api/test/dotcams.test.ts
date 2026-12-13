@@ -183,7 +183,11 @@ describe('Virginia cameras', () => {
     const data = {
       get: async () => {
         reads++;
-        return { json: async () => file };
+        // Like ingest output: gzip-compressed, marked in the metadata.
+        const body = new Blob([JSON.stringify(file)])
+          .stream()
+          .pipeThrough(new CompressionStream('gzip'));
+        return { body, httpMetadata: { contentEncoding: 'gzip' } };
       },
     } as unknown as R2Bucket;
     const near = await dotCamerasNear(38.85, -77.3, 20, ctx, fetch, null, data);

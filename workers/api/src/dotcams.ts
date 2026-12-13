@@ -12,6 +12,7 @@
  * None of these feeds is documented, so every failure here is swallowed: Windy still works.
  */
 import type { Webcam } from './webcams';
+import { readJson } from './events';
 
 type Fetcher = typeof fetch;
 type Json = Record<string, unknown>;
@@ -225,10 +226,8 @@ export async function dotCamerasNear(
       cachedList(
         'va',
         600,
-        async () => {
-          const o = await data.get('cameras/va.json');
-          return o ? parseVirginia(await o.json()) : [];
-        },
+        // Stored gzip-compressed, like all ingest output: readJson unpacks it.
+        async () => parseVirginia(await readJson(data, 'cameras/va.json')),
         cache,
         ctx,
       ),
