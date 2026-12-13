@@ -93,7 +93,7 @@ function WebcamTile({ tile }: { tile: Extract<Tile, { kind: 'webcam' }> }) {
   if (!cam)
     return (
       <p className="empty">
-        {state === 'loading' ? 'Loading�' : 'Webcam not available right now.'}
+        {state === 'loading' ? 'Loading…' : 'Webcam not available right now.'}
       </p>
     );
   return (
@@ -110,7 +110,7 @@ function WebcamTile({ tile }: { tile: Extract<Tile, { kind: 'webcam' }> }) {
       <span className="wt-sub mono">
         {[cam.place, cam.updated && `image ${ageText(cam.updated)}`, 'live view']
           .filter(Boolean)
-          .join(' � ')}
+          .join(' · ')}
       </span>
       <WindyCredit />
     </>

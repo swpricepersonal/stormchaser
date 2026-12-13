@@ -1,5 +1,5 @@
 import { Cartesian3, CustomDataSource, Entity, VerticalOrigin } from 'cesium';
-import { ageText, useWebcams } from '../../webcams/webcamsStore';
+import { ageText, NEAR_KM, useWebcams } from '../../webcams/webcamsStore';
 import type { LayerContext, LayerDef, LayerInstance } from '../types';
 import { enableClustering } from './clusters';
 
@@ -53,7 +53,11 @@ function create(ctx: LayerContext): LayerInstance {
               image: w.thumb ?? undefined,
               title: w.title,
               color: WEBCAM_COLOR,
-              lines: [w.place, `image ${ageText(w.updated) || 'time unknown'} · click to view`],
+              lines: [
+                w.place,
+                w.cellId ? `${Math.round(w.cellKm)} km from cell ${w.cellId}` : '',
+                `image ${ageText(w.updated) || 'time unknown'} · click to view`,
+              ].filter(Boolean),
             },
           },
           billboard: {
@@ -75,9 +79,9 @@ function create(ctx: LayerContext): LayerInstance {
           : state === 'error'
             ? 'webcam service unavailable'
             : webcams.length
-              ? `${webcams.length} webcams near the selected storm`
+              ? `${webcams.length} webcams within ${NEAR_KM} km of a storm cell`
               : useWebcams.getState().anchor
-                ? 'no webcams near the selected storm'
+                ? `no webcams within ${NEAR_KM} km of the storm's cells`
                 : 'select a storm to show webcams',
     });
     ctx.requestRender();
@@ -107,7 +111,7 @@ export const webcamsLayer: LayerDef = {
   label: 'Webcams',
   group: 'Observations',
   description:
-    'Public webcams near the selected storm (Windy). Images are the latest from each camera — live, not the replay time. Click a camera to view it.',
+    'Public webcams within 50 km of the selected storm’s cells (Windy). Images are the latest from each camera — live, not the replay time. Click a camera to view it.',
   attribution: 'Webcams provided by windy.com',
   defaultOn: true,
   defaultOpacity: 1,
