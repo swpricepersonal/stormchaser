@@ -9,6 +9,7 @@
  *   GET /events/:id/history?from=&to=   score/status per run (≤ 3 days)
  *   GET /lightning[?t=ISO]        gridded GLM flashes of the same run (last 10-15 min)
  *   GET /swaths[?t=ISO]           MRMS rotation/hail swath images per event, same run
+ *   GET /wind[?t=ISO]             GFS wind texture metadata for the hour (≤ 3 h old)
  */
 
 export interface RunEntry {
@@ -159,3 +160,31 @@ export const handleLightning = (url: URL, bucket: R2Bucket) =>
  */
 export const handleSwaths = (url: URL, bucket: R2Bucket) =>
   handleRunFile(url, bucket, 'swaths', { events: {} });
+
+const HOUR_MS = 3_600_000;
+/** Use a wind hour up to this old (the first run of an hour may not have written it yet). */
+const MAX_WIND_AGE_H = 3;
+
+export const windKey = (t: number) => {
+  const iso = new Date(t).toISOString();
+  return `wind/${iso.slice(0, 10).replace(/-/g, '')}/${iso.slice(11, 13)}Z.json`;
+};
+
+/**
+ * GFS wind textures (ingest sources/wind.py): metadata for the newest hour at or before t
+ * (default now), up to 3 h old. PNGs are served from /data/wind/....
+ */
+export async function handleWind(url: URL, bucket: R2Bucket): Promise<Response> {
+  const tParam = url.searchParams.get('t');
+  const t = parseTime(tParam);
+  if (tParam && t === undefined) return json({ error: 'bad t' }, 400);
+  const at = Math.floor((t ?? Date.now()) / HOUR_MS) * HOUR_MS;
+  for (let h = 0; h <= MAX_WIND_AGE_H; h++) {
+    const meta = await readJson<{ valid_time: string }>(bucket, windKey(at - h * HOUR_MS));
+    if (meta) {
+      const past = t !== undefined && t < Date.now() - 6 * HOUR_MS;
+      return json(meta, 200, past ? 86400 : 300);
+    }
+  }
+  return json({ valid_time: null, levels: {} }, 200, 60);
+}

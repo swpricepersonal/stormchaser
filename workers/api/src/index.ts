@@ -1,6 +1,6 @@
 import { handleBuoys } from './buoys';
 import { type CronEnv, dispatchIngest } from './cron';
-import { handleEvents, handleLightning, handleSwaths } from './events';
+import { handleEvents, handleLightning, handleSwaths, handleWind } from './events';
 import { handleProxy, type ProxyEnv } from './proxy';
 import { handleWebcams } from './webcams';
 
@@ -79,6 +79,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       }
       if (pathname === '/lightning') return handleLightning(new URL(request.url), env.DATA);
       if (pathname === '/swaths') return handleSwaths(new URL(request.url), env.DATA);
+      if (pathname === '/wind') return handleWind(new URL(request.url), env.DATA);
       if (pathname === '/buoys' || pathname.startsWith('/buoys/')) return handleBuoys(request, ctx);
       // Published ingest output, e.g. /data/events/latest.json
       if (pathname.startsWith('/data/')) {
@@ -88,8 +89,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
         }
         const obj = await env.DATA.get(key);
         if (!obj) return new Response('not found', { status: 404 });
-        // Swath images are written once per run and never change.
-        return serveObject(obj, key.startsWith('swaths/') ? 86400 : 60);
+        // Swath and wind images are written once and never change.
+        return serveObject(obj, /^(swaths|wind)\//.test(key) ? 86400 : 60);
       }
       return new Response('not found', { status: 404 });
     }

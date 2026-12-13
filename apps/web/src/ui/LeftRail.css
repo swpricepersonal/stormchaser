@@ -292,3 +292,24 @@ kbd {
   font-size: 10px;
   color: var(--amber) !important;
 }
+.wind-levels {
+  display: flex;
+  gap: 4px;
+}
+.wind-level {
+  flex: 1;
+  padding: 3px 0;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+}
+.wind-level.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.wind-note {
+  color: var(--text-dim) !important;
+}

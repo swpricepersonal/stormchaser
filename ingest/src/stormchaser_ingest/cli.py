@@ -30,6 +30,7 @@ from .sources.lightning import (
 from .sources.mrms import MRMS_START, build_swaths
 from .sources.reports import fetch_reports
 from .sources.warnings import fetch_warnings
+from .sources.wind import GFS_START, build_wind, wind_keys
 from .timeutil import is_live, iso, parse_valid_time
 from .tracking import member_index, track_cells
 
@@ -246,6 +247,30 @@ def run(valid_time: datetime) -> dict:
         ({}, {}),
     )
 
+    # Wind textures: once per valid hour (the first run of the hour makes them).
+    wind_hour = valid_time.replace(minute=0)
+    wind_note = {"note": ""}
+
+    def wind() -> tuple[dict, dict[str, bytes]]:
+        if wind_hour < GFS_START:  # not an error: the AWS archive starts in 2021
+            wind_note["note"] = "GFS wind starts in 2021"
+            return {}, {}
+        if pub.get_json(wind_keys(wind_hour)[1]):
+            wind_note["note"] = f"{wind_hour:%H}Z already published"
+            return {}, {}
+        with client() as http:
+            return build_wind(http, wind_hour)
+
+    wind_meta, wind_images = h.run(
+        "gfs_wind",
+        wind,
+        lambda r: (
+            wind_note["note"]
+            or f"{r[0]['cycle'][11:13]}Z cycle f{r[0]['forecast_hour']:03d}, {len(r[1])} levels"
+        ),
+        ({}, {}),
+    )
+
     events_payload = {"valid_time": iso(valid_time), "events": events}
     new_state = {
         "valid_time": iso(valid_time),
@@ -284,6 +309,10 @@ def run(valid_time: datetime) -> dict:
     )
     for key, png in swath_images.items():
         size += pub.put_bytes(key, png, "image/png", cache_seconds=86400)
+    for key, png in wind_images.items():
+        size += pub.put_bytes(key, png, "image/png", cache_seconds=86400)
+    if wind_meta:  # after the images, so a reader never sees metadata without its PNGs
+        size += pub.put_json(wind_keys(wind_hour)[1], wind_meta, cache_seconds=3600)
     swaths_payload = {"valid_time": iso(valid_time), "events": swath_index}
     size += pub.put_json(
         events_key.replace(".json", ".swaths.json"), swaths_payload, cache_seconds=86400

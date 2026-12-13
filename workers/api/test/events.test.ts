@@ -4,6 +4,7 @@ import {
   handleEvents,
   handleLightning,
   handleSwaths,
+  handleWind,
   parseTime,
   pickRun,
   type RunEntry,
@@ -137,5 +138,20 @@ describe('/swaths', () => {
       events: { E1: { window_min: 120 } },
     });
     expect(await get('/swaths')).toEqual({ valid_time: null, events: {} });
+  });
+});
+
+describe('/wind', () => {
+  const data = bucket({
+    'wind/20240507/02Z.json': { valid_time: '2024-05-07T02:00:00Z', levels: {} },
+  });
+  const get = async (path: string) =>
+    (await handleWind(new URL('https://api.test' + path), data)).json();
+  it('serves the newest wind hour at or before t, up to 3 h old', async () => {
+    expect(await get('/wind?t=2024-05-07T03:40Z')).toMatchObject({
+      valid_time: '2024-05-07T02:00:00Z',
+    });
+    expect(await get('/wind?t=2024-05-07T06:10Z')).toEqual({ valid_time: null, levels: {} });
+    expect(await get('/wind?t=2024-05-07T01:10Z')).toEqual({ valid_time: null, levels: {} });
   });
 });
