@@ -83,7 +83,7 @@
   }
   /* Half open: the lower 45% is off screen, so let the content scroll up past it. */
   .drawer.open:not(.full) .drawer-body {
-    padding-bottom: calc(0.45 * (100dvh - 64px) + 16px);
+    padding-bottom: calc(0.45 * (var(--app-h) - 64px) + 16px);
   }
   .drawer.full .drawer-body {
     padding-bottom: 24px;

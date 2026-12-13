@@ -182,12 +182,15 @@
   .tb-btn {
     padding: 0 6px;
   }
-  /* Full width under the top bar, whatever button opened it. */
+  /* Full width under the top bar, whatever button opened it (positioned against the top bar). */
+  .case-menu {
+    position: static;
+  }
   .case-list {
-    position: fixed;
-    top: 58px;
-    left: 8px;
-    right: 8px;
+    position: absolute;
+    top: 50px;
+    left: 0;
+    right: 0;
     width: auto;
     max-width: none;
     z-index: 30;

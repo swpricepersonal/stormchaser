@@ -71,7 +71,7 @@
   display: grid;
   place-items: center;
   background: rgba(0, 0, 0, 0.55);
-  padding: 16px;
+  padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
 }
 .cam-viewer {
   width: min(760px, 100%);

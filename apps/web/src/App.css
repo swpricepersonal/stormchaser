@@ -1,5 +1,18 @@
+/*
+ * The page draws under the iPhone status bar and home indicator (viewport-fit=cover, translucent
+ * status bar), so the app box is inset by the safe areas: nothing sits under the clock, notch,
+ * Dynamic Island or home bar. On other devices the insets are 0.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-h: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+}
 .app {
-  position: relative;
-  height: 100%;
-  width: 100%;
+  position: absolute;
+  top: var(--safe-top);
+  bottom: var(--safe-bottom);
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+  overflow: hidden; /* closed panels slide out of the box: keep them out of the safe areas */
 }

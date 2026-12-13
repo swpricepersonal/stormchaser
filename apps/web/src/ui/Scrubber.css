@@ -196,7 +196,7 @@
     transition: bottom var(--dur) var(--ease);
   }
   .app.sheet-half .scrubber {
-    bottom: calc(0.55 * (100dvh - 64px) + 8px);
+    bottom: calc(0.55 * (var(--app-h) - 64px) + 8px);
   }
   .app.sheet-full .scrubber {
     display: none;
