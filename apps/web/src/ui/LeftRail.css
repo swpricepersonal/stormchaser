@@ -158,6 +158,10 @@ kbd {
   .left-rail:not(.open) {
     transform: translateY(calc(-100% - 80px));
   }
+  /* Phone: the storm list lives in the bottom sheet; this menu is layers only. */
+  .rail-storms {
+    display: none;
+  }
 }
 .storm-list {
   list-style: none;

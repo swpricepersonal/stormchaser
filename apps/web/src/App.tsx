@@ -36,7 +36,14 @@ export function App() {
   useEffect(() => startMobileLayout(), []);
   const sheet = useUi((s) => (s.sheetFull ? 'sheet-full' : s.drawerOpen ? 'sheet-half' : ''));
   return (
-    <div className={`app ${sheet}`}>
+    <div
+      className={`app ${sheet}`}
+      // Browsers without overflow: clip (older Safari) can scroll the box: put it back.
+      onScroll={(e) => {
+        e.currentTarget.scrollTop = 0;
+        e.currentTarget.scrollLeft = 0;
+      }}
+    >
       <GlobeView />
       <TopBar />
       <LeftRail />

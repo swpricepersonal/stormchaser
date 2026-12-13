@@ -1,9 +1,23 @@
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 
 /** Phone layout: the drawer is a bottom sheet and the rail a drop-down (CSS max-width 720px). */
 export const NARROW_QUERY = '(max-width: 720px)';
 export const isNarrow = () =>
   typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches;
+
+/** Re-renders when the phone layout switches on or off (rotation, resizing). */
+export function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(NARROW_QUERY);
+      mq.addEventListener('change', cb);
+      return () => mq.removeEventListener('change', cb);
+    },
+    isNarrow,
+    () => false,
+  );
+}
 
 interface UiState {
   railOpen: boolean;

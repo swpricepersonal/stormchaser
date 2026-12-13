@@ -16,7 +16,8 @@ import { FlashRateChart } from './FlashRateChart';
 import { StationsList } from './StationsSection';
 import { PinButton } from '../wall/Wall';
 import { WebcamsList } from './WebcamsSection';
-import { useUi } from './uiStore';
+import { TopStorms } from './TopStorms';
+import { useNarrow, useUi } from './uiStore';
 import { useSheetDrag } from './useSheetDrag';
 import './Drawer.css';
 
@@ -126,6 +127,8 @@ function CellRow({ c, eventId, selected }: { c: Cell; eventId: string; selected:
 export function Drawer() {
   const open = useUi((s) => s.drawerOpen);
   const full = useUi((s) => s.sheetFull);
+  const narrow = useNarrow();
+  const stormCount = useEvents((s) => s.events.length);
   const sheetDrag = useSheetDrag();
   const event = useEvents(selectedEvent);
   const selectedId = useEvents((s) => s.selectedEventId);
@@ -148,7 +151,15 @@ export function Drawer() {
       >
         <span className="grabber" aria-hidden />
         <span className="drawer-title">
-          {event ? event.name : selectedId ? 'Storm not active at this time' : 'No storm selected'}
+          {event
+            ? event.name
+            : selectedId
+              ? 'Storm not active at this time'
+              : narrow
+                ? stormCount
+                  ? `Top storms · ${stormCount}`
+                  : 'Top storms'
+                : 'No storm selected'}
         </span>
         {event && <span className="drawer-score mono">{pct(event.score)}</span>}
         <span className="drawer-toggle" aria-hidden>
@@ -156,15 +167,29 @@ export function Drawer() {
         </span>
       </button>
       <div className="drawer-body" id="drawer-body">
-        {!event ? (
+        {!event && narrow ? (
+          // Phone: with no storm open, the sheet is where the storm list lives.
+          <>
+            {selectedId && <p className="empty">This storm isn’t tracked at the time shown.</p>}
+            <TopStorms />
+          </>
+        ) : !event ? (
           <p className="empty">
             {selectedId
               ? 'This storm isn’t tracked at the time shown. Move the time slider back, or pick another storm.'
-              : 'Pick a storm from Top storms (the ☰ button on a phone) or tap a storm cell on the globe to see its score, cells, alerts and soundings here.'}
+              : 'Pick a storm from Top storms or click a storm cell on the globe to see its score, cells, alerts and soundings here.'}
           </p>
         ) : (
           <>
             <div className="dr-actions">
+              {narrow && (
+                <button
+                  className="back-btn"
+                  onClick={() => useEvents.getState().select(null, null, false)}
+                >
+                  ‹ All storms
+                </button>
+              )}
               <PinButton
                 tile={{ kind: 'event', id: event.id, title: event.name.split(' · ')[0]! }}
                 label="Pin storm"

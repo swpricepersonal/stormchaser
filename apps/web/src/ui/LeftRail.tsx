@@ -55,7 +55,7 @@ export function LeftRail() {
   const [stormsOpen, setStormsOpen] = useState(true);
   return (
     <aside className={`left-rail panel${open ? ' open' : ''}`} aria-label="Layers">
-      <section className="rail-section">
+      <section className="rail-section rail-storms">
         <button
           className="rail-head"
           aria-expanded={stormsOpen}

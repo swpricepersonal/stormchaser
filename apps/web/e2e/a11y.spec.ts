@@ -20,9 +20,9 @@ async function audit(page: import('@playwright/test').Page) {
 
 test('no accessibility violations with a storm open', async ({ page, isMobile }) => {
   await page.goto('/?case=2024-05-06-oklahoma&t=2024-05-07T03:20Z');
-  const storm = page.locator('.storm-item').first();
-  // Phones start with the storm list folded away under the Layers button.
-  if (isMobile) await page.getByRole('button', { name: 'Layers' }).click();
+  const storm = page.locator('.storm-item:visible').first();
+  // Phones list the storms in the bottom sheet: open it first.
+  if (isMobile) await page.locator('.drawer-head').click();
   await storm.click({ timeout: 20_000 });
   await expect(page.locator('.drawer.open')).toBeVisible();
   await page.waitForTimeout(1500);
