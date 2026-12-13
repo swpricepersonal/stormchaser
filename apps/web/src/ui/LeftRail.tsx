@@ -44,6 +44,7 @@ function LayerRow({ def, index }: { def: LayerDef; index: number }) {
           />
         </div>
       )}
+      {u.on && def.Controls && <def.Controls />}
     </li>
   );
 }

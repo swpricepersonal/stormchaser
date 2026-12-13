@@ -248,3 +248,47 @@ kbd {
 .empty.error {
   color: #ff8080;
 }
+
+.r3d-controls {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 2px 24px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.r3d-controls label {
+  display: grid;
+  grid-template-columns: 44px 1fr 52px;
+  align-items: center;
+  gap: 6px;
+}
+.r3d-controls input[type='range'] {
+  width: 100%;
+}
+.r3d-controls .mono {
+  text-align: right;
+  color: var(--text);
+}
+.r3d-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.r3d-tilt {
+  padding: 3px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  cursor: pointer;
+}
+.r3d-tilt:disabled {
+  color: var(--text-dim);
+  cursor: default;
+}
+.r3d-note {
+  font-size: 10px;
+  color: var(--amber) !important;
+}

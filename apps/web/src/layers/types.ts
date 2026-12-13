@@ -1,4 +1,5 @@
 import type { Viewer } from 'cesium';
+import type { ComponentType } from 'react';
 import type { ClockMode } from '../time/clockStore';
 
 export type LayerGroup = 'Satellite' | 'Radar' | 'Hazards' | 'Observations' | 'Outlooks' | 'Base';
@@ -48,5 +49,7 @@ export interface LayerDef {
   defaultOpacity: number;
   /** Layers sharing an exclusive group behave like radio buttons (e.g. satellite products). */
   exclusive?: string;
+  /** Extra settings shown under the layer row while it is on. */
+  Controls?: ComponentType;
   create(ctx: LayerContext): LayerInstance;
 }

@@ -461,6 +461,7 @@ Build order:
 
 | Task | Status | Notes |
 |---|---|---|
+| 4.4 3D radar | ✅ Done (v1) | Layer "3D radar volume" (Radar group, off by default). For the selected storm it finds the nearest NEXRAD (within 230 km), lists that day's Level II files on the public Unidata S3 bucket, picks the volume in force (≤15 min old) and decodes it in a Web Worker (`nexrad-level-2-data`). Gates within 150 km of the storm become point sprites in radar-relative ENU metres (Earth curvature corrected), coloured on the NWS ramp and sized to the beam footprint. Sliders: min dBZ, floor and ceiling (km), plus "Tilt to 3D view". Point budget 600k (250k on touch/narrow): weak echoes are dropped first up to 30 dBZ, then points are thinned evenly. Moore 20 May 2013: the hook echo shows in the 0–3 km slice; a new volume loads in ~2.5 s (9 MB) in the production build; 60 fps while moving with ~200k points. Not yet: velocity, smoothing/isosurfaces, animation across volumes. |
 | 4.5 Tour mode | ✅ Done | `T` or the Tour button visits the top 5 storms (by score; ended ones last), 14 s each: tilted fly-in (3.5 s, framed to the storm's box), then a slow orbit, with a lower-third caption (name, place, status, score, up to four notable facts, curator note) and prev/pause/next/end controls. Any click, drag or wheel on the globe, Esc, or picking another storm ends it. Reduced motion: no flight or orbit. Checked on the 7 May 2024 replay (desktop and narrow). |
 
 

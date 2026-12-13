@@ -79,6 +79,9 @@ export function GlobeView() {
 
     viewer.camera.setView({ destination: HOME });
 
+    // Dev only: lets browser tests move the camera (stripped from production builds).
+    if (import.meta.env.DEV) (window as unknown as { __viewer?: unknown }).__viewer = viewer;
+
     const manager = new LayerManager(viewer, LAYERS);
     const detachStorms = attachStormInteraction(viewer);
     const detachTour = attachTourCamera(viewer);

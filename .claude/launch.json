@@ -18,6 +18,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "preview", "-w", "apps/web", "--", "--port", "4173", "--strictPort"],
       "port": 4173
+    },
+    {
+      "name": "web-prod-5173",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "preview", "-w", "apps/web", "--", "--port", "5173", "--strictPort"],
+      "port": 5173
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { GIBS_PRODUCTS, gibsLayer } from './imagery/gibs';
 import { radarLayer } from './imagery/radar';
+import { radar3dLayer } from './volume/radar3d';
 import type { LayerDef, LayerGroup } from './types';
 import { cellsLayer } from './vector/cells';
 import { hazardLayers } from './vector/hazards';
@@ -14,6 +15,7 @@ import { webcamsLayer } from './vector/webcams';
 export const LAYERS: LayerDef[] = [
   ...GIBS_PRODUCTS.map(gibsLayer),
   radarLayer,
+  radar3dLayer,
   ...hazardLayers,
   cellsLayer,
   stationsLayer,
