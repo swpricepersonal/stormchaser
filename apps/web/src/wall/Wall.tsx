@@ -10,7 +10,7 @@ import { FlashRateChart } from '../ui/FlashRateChart';
 import { CHARTS, MiniChart } from '../ui/StationsSection';
 import { type Tile, tileKey, useWall } from './wallStore';
 import { useStationObs } from './useStationObs';
-import { CamImage, WindyCredit } from '../ui/WebcamsSection';
+import { CamCredits, CamImage, SOURCE_SITE } from '../ui/WebcamsSection';
 import { useWebcamById } from './useWebcamById';
 import { ageText } from '../webcams/webcamsStore';
 import './Wall.css';
@@ -102,7 +102,7 @@ function WebcamTile({ tile }: { tile: Extract<Tile, { kind: 'webcam' }> }) {
         href={cam.page}
         target="_blank"
         rel="noreferrer"
-        title="Open this webcam on windy.com"
+        title={`Open this camera on ${SOURCE_SITE[cam.source]}`}
         className="wt-cam"
       >
         <CamImage cam={cam} size="preview" onExpired={() => undefined} />
@@ -112,7 +112,7 @@ function WebcamTile({ tile }: { tile: Extract<Tile, { kind: 'webcam' }> }) {
           .filter(Boolean)
           .join(' · ')}
       </span>
-      <WindyCredit />
+      <CamCredits cams={[cam]} />
     </>
   );
 }

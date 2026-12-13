@@ -69,19 +69,20 @@ describe('webcams', () => {
     expect(normalizeWebcam(SAMPLE.webcams[1], 35, -97)).toBeNull();
   });
 
-  it('returns 503 without a key and never calls Windy', async () => {
+  it('without a key never calls Windy and lists only state cameras', async () => {
     let called = false;
     const res = await handleWebcams(
       new Request('https://x/webcams?lat=35&lon=-97'),
       {},
       ctx,
-      (async () => {
-        called = true;
+      (async (url: string) => {
+        if (url.includes('windy')) called = true;
         return new Response('{}');
       }) as typeof fetch,
       null,
     );
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { webcams: unknown[] }).webcams).toEqual([]);
     expect(called).toBe(false);
   });
 
@@ -91,7 +92,8 @@ describe('webcams', () => {
       new Request('https://x/webcams?lat=35.2&lon=-97.5&radius=200'),
       { WINDY_API_KEY: 'test-key' },
       ctx,
-      (async (_url: string, init?: RequestInit) => {
+      (async (url: string, init?: RequestInit) => {
+        if (!url.includes('windy.com')) return Response.json({});
         sent = new Headers(init?.headers);
         return Response.json(SAMPLE);
       }) as typeof fetch,

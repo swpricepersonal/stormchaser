@@ -115,8 +115,8 @@ export const webcamsLayer: LayerDef = {
   label: 'Webcams',
   group: 'Observations',
   description:
-    'Public webcams within 50 km of the selected storm’s cells (Windy). Images are the latest from each camera — live, not the replay time. Click a camera to view it.',
-  attribution: 'Webcams provided by windy.com',
+    'Public webcams (Windy) and highway cameras (Texas and Kansas DOTs) within 50 km of the selected storm’s cells. Images are the latest from each camera — live, not the replay time. Click a camera to view it.',
+  attribution: 'Webcams provided by windy.com; highway cameras by TxDOT, KDOT and KC Scout (MoDOT)',
   defaultOn: true,
   defaultOpacity: 1,
   create,

@@ -11,6 +11,9 @@ export const MIN_RADIUS_KM = 40;
 export const MAX_RADIUS_KM = 250;
 /** Cameras farther than this from every storm cell can't usefully see a storm. */
 export const NEAR_KM = 50;
+/** At most this many cameras per storm cell, and in all. */
+export const PER_CELL = 12;
+export const MAX_CAMS = 60;
 /** Cells closer than this to a search circle's first cell share that circle. */
 const GROUP_KM = 80;
 /** At most this many Windy requests per storm (each returns up to 50 cameras). */
@@ -116,7 +119,16 @@ export function nearCells(cams: Webcam[], points: CellPoint[]): NearWebcam[] {
     }
     if (best && bestKm <= NEAR_KM) out.push({ ...c, cellId: best.id || null, cellKm: bestKm });
   }
-  return out.sort((a, b) => a.cellKm - b.cellKm);
+  // Busy cities have hundreds of highway cameras: keep the nearest few for each cell.
+  const perCell = new Map<string | null, number>();
+  return out
+    .sort((a, b) => a.cellKm - b.cellKm)
+    .filter((c) => {
+      const n = perCell.get(c.cellId) ?? 0;
+      perCell.set(c.cellId, n + 1);
+      return n < PER_CELL;
+    })
+    .slice(0, MAX_CAMS);
 }
 
 export function startWebcamsSync(): () => void {
@@ -151,10 +163,13 @@ export function startWebcamsSync(): () => void {
       webcams: s.anchor?.eventId === e.id ? s.webcams : [],
     }));
     try {
-      const rs = await Promise.all(
+      // One failed circle shouldn't hide the others' cameras.
+      const settled = await Promise.allSettled(
         circles.map((c) => fetchWebcams(c.lat, c.lon, c.radius, my.signal)),
       );
       if (my.signal.aborted) return;
+      const rs = settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+      if (!rs.length) throw (settled[0] as PromiseRejectedResult).reason;
       const webcams = nearCells(
         rs.flatMap((r) => r.webcams),
         points,

@@ -1,3 +1,5 @@
+import { dotCamerasNear, dotToWebcam } from './dotcams';
+
 /**
  * Webcams near a point, from the Windy Webcams API v3 (docs/DEVELOPMENT_PLAN.md, Phase 3.3).
  *
@@ -25,6 +27,8 @@ export interface Webcam {
   page: string;
   /** Embeddable 24-hour timelapse player. */
   player: string | null;
+  /** Who runs the camera, shown as its credit: Windy or a state DOT (see dotcams.ts). */
+  source: 'Windy' | 'TxDOT' | 'KDOT' | 'KC Scout';
 }
 
 export interface WebcamsResponse {
@@ -36,6 +40,9 @@ export interface WebcamsResponse {
 export const WINDY_URL = 'https://api.windy.com/webcams/api/v3/webcams';
 export const MAX_RADIUS_KM = 250;
 const CACHE_SECONDS = 300;
+/** A Windy camera this close to a DOT camera is the same one, listed again by Windy. */
+const SAME_CAMERA_KM = 0.15;
+const MAX_DOT = 80;
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {});
@@ -88,6 +95,7 @@ export function normalizeWebcam(raw: unknown, lat: number, lon: number): Webcam 
         : null,
     page,
     player: str(player.day) ?? str(player.live) ?? null,
+    source: 'Windy',
   };
 }
 
@@ -122,6 +130,22 @@ const jsonResponse = (body: unknown, status: number, maxAge: number) =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${maxAge}` },
   });
 
+/** Windy's cameras in the circle, or the HTTP status it failed with (0: no key set). */
+async function fetchWindy(
+  q: { lat: number; lon: number; radius: number },
+  key: string | undefined,
+  fetcher: typeof fetch,
+): Promise<Webcam[] | number> {
+  if (!key) return 0;
+  const upstream = await fetcher(windyRequestUrl(q.lat, q.lon, q.radius), {
+    headers: { 'x-windy-api-key': key, Accept: 'application/json' },
+  });
+  if (!upstream.ok) return upstream.status;
+  const data = obj(await upstream.json());
+  const list = Array.isArray(data.webcams) ? data.webcams : [];
+  return list.map((w) => normalizeWebcam(w, q.lat, q.lon)).filter((w): w is Webcam => w !== null);
+}
+
 export async function handleWebcams(
   request: Request,
   env: { WINDY_API_KEY?: string },
@@ -129,28 +153,40 @@ export async function handleWebcams(
   fetcher: typeof fetch = fetch,
   cache: Cache | null = typeof caches === 'undefined' ? null : caches.default,
 ): Promise<Response> {
-  if (!env.WINDY_API_KEY) return jsonResponse({ error: 'webcams not configured' }, 503, 60);
   const q = parseQuery(new URL(request.url));
   if (typeof q === 'string') return jsonResponse({ error: q }, 400, 60);
 
-  const cacheKey = new Request(`https://cache.stormchaser/webcams/${q.lat},${q.lon},${q.radius}`);
+  const cacheKey = new Request(
+    `https://cache.stormchaser/webcams/v2/${q.lat},${q.lon},${q.radius}`,
+  );
   const hit = await cache?.match(cacheKey);
   if (hit) return new Response(hit.body, hit);
 
-  const upstream = await fetcher(windyRequestUrl(q.lat, q.lon, q.radius), {
-    headers: { 'x-windy-api-key': env.WINDY_API_KEY, Accept: 'application/json' },
-  });
-  if (!upstream.ok) {
+  // Windy and the state DOT feeds in parallel; either may fail on its own.
+  const [windy, dot] = await Promise.all([
+    fetchWindy(q, env.WINDY_API_KEY, fetcher),
+    dotCamerasNear(q.lat, q.lon, q.radius, ctx, fetcher, cache),
+  ]);
+  const origin = new URL(request.url).origin;
+  const dotCams = dot
+    .map((c) =>
+      dotToWebcam(c, Math.round(distanceKm(q.lat, q.lon, c.lat, c.lon) * 10) / 10, origin),
+    )
+    .filter((c) => c.km <= q.radius)
+    .sort((a, b) => a.km - b.km)
+    // A city can have hundreds; the nearest are plenty (Windy adds up to 50 more).
+    .slice(0, MAX_DOT);
+  // Windy failing (not "no key": that just means state cameras only) is an error only when
+  // there are no state cameras to show instead.
+  if (!dotCams.length && typeof windy === 'number' && windy !== 0) {
     // Never pass Windy's body through: it could echo request details.
-    const status = upstream.status === 401 || upstream.status === 403 ? 502 : 503;
-    return jsonResponse({ error: `webcam service returned ${upstream.status}` }, status, 30);
+    const status = windy === 401 || windy === 403 ? 502 : 503;
+    return jsonResponse({ error: `webcam service returned ${windy}` }, status, 30);
   }
-  const data = obj(await upstream.json());
-  const list = Array.isArray(data.webcams) ? data.webcams : [];
-  const webcams = list
-    .map((w) => normalizeWebcam(w, q.lat, q.lon))
-    .filter((w): w is Webcam => w !== null)
-    .sort((a, b) => a.km - b.km);
+  const windyCams = (typeof windy === 'number' ? [] : windy).filter(
+    (w) => !dotCams.some((c) => distanceKm(w.lat, w.lon, c.lat, c.lon) < SAME_CAMERA_KM),
+  );
+  const webcams = [...dotCams, ...windyCams].sort((a, b) => a.km - b.km);
   const body: WebcamsResponse = { webcams, issued: new Date().toISOString() };
   const res = jsonResponse(body, 200, CACHE_SECONDS);
   if (cache) ctx.waitUntil(cache.put(cacheKey, res.clone()));

@@ -6,6 +6,7 @@ import {
   MIN_RADIUS_KM,
   NEAR_KM,
   nearCells,
+  PER_CELL,
   searchCircles,
 } from './webcamsStore';
 import type { Webcam } from './api';
@@ -36,6 +37,15 @@ describe('webcams', () => {
     } as unknown as Parameters<typeof cellPoints>[0];
     expect(cellPoints(e)).toEqual([{ id: 'live', lat: 32, lon: -94 }]);
     expect(cellPoints({ ...e, cells: [] })).toEqual([{ id: '', lat: 32, lon: -94 }]);
+  });
+  it('keeps at most PER_CELL cameras for one cell', () => {
+    const cams = Array.from(
+      { length: 40 },
+      (_, i) => ({ id: `c${i}`, title: `c${i}`, lat: 32 + i * 0.001, lon: -94, km: 0 }) as Webcam,
+    );
+    const r = nearCells(cams, [{ id: 'a', lat: 32, lon: -94 }]);
+    expect(r).toHaveLength(PER_CELL);
+    expect(r[0]!.id).toBe('c0');
   });
   it('keeps cameras near a cell, nearest cell first, without repeats', () => {
     const cam = (id: string, lat: number, title = id) =>

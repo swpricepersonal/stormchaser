@@ -9,6 +9,29 @@ import { compass } from '../storms/format';
 import { ageText, fromAnchor, NEAR_KM, useWebcams } from '../webcams/webcamsStore';
 import './WebcamsSection.css';
 
+/** Where a camera's own page is, for its link. */
+export const SOURCE_SITE: Record<Webcam['source'], string> = {
+  Windy: 'Windy',
+  TxDOT: 'TxDOT',
+  KDOT: 'KanDrive',
+  'KC Scout': 'KanDrive',
+};
+
+/** Credits for the cameras shown: Windy's (required by its terms) and the state DOTs'. */
+export function CamCredits({ cams }: { cams: Pick<Webcam, 'source'>[] }) {
+  const dot = [...new Set(cams.map((c) => c.source).filter((s) => s !== 'Windy'))];
+  return (
+    <>
+      {dot.length > 0 && (
+        <p className="windy-credit">
+          Highway cameras: {dot.map((s) => (s === 'KC Scout' ? 'KC Scout (MoDOT)' : s)).join(', ')}
+        </p>
+      )}
+      {cams.some((c) => c.source === 'Windy') && <WindyCredit />}
+    </>
+  );
+}
+
 /** Required by Windy's terms next to any webcam images. */
 export function WindyCredit() {
   return (
@@ -117,6 +140,7 @@ export function WebcamsList() {
             <span className="cam-meta mono">
               {Math.round(c.distKm)} km{c.bearing !== null ? ` ${compass(c.bearing)}` : ''}
               {c.from ? ` of ${cellName(event, c.from)}` : ''}
+              {c.source !== 'Windy' ? ` · ${c.source}` : ''}
               {c.updated ? ` · ${ageText(c.updated)}` : ''}
             </span>
           </button>
@@ -127,7 +151,7 @@ export function WebcamsList() {
           {all ? 'Show fewer' : `Show all ${sorted.length}`}
         </button>
       )}
-      <WindyCredit />
+      <CamCredits cams={shown} />
     </>
   );
 }
@@ -164,6 +188,7 @@ export function WebcamViewer() {
                   ? `${Math.round(cam.cellKm)} km from ${cellName(event, cam.cellId)}`
                   : `${Math.round(cam.cellKm)} km from storm centre`,
                 cam.updated && `image ${ageText(cam.updated)}`,
+                cam.source !== 'Windy' && `camera: ${cam.source}`,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -190,7 +215,7 @@ export function WebcamViewer() {
               href={cam.page}
               target="_blank"
               rel="noreferrer"
-              title="Open this webcam on windy.com"
+              title={`Open this camera on ${SOURCE_SITE[cam.source]}`}
             >
               <CamImage cam={cam} size="preview" />
             </a>
@@ -203,11 +228,11 @@ export function WebcamViewer() {
             </button>
           )}
           <a className="pin-btn" href={cam.page} target="_blank" rel="noreferrer">
-            Open on Windy ↗
+            Open on {SOURCE_SITE[cam.source]} ↗
           </a>
           <PinButton tile={camTile(cam)} />
           <span className="cv-spacer" />
-          <WindyCredit />
+          <CamCredits cams={[cam]} />
         </footer>
       </div>
     </div>

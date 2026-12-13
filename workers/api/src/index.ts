@@ -2,6 +2,7 @@ import { handleBuoys } from './buoys';
 import { type CronEnv, dispatchIngest } from './cron';
 import { handleEvents, handleLightning, handleSwaths, handleWind } from './events';
 import { handleProxy, type ProxyEnv } from './proxy';
+import { handleTxImage } from './dotcams';
 import { handleWebcams } from './webcams';
 
 export interface Env extends ProxyEnv, CronEnv {
@@ -65,6 +66,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
     case '/webcams':
       return handleWebcams(request, env, ctx);
+
+    case '/webcams/tx-image':
+      return handleTxImage(request, ctx);
 
     case '/status': {
       // Written by the ingest pipeline after each run (see ingest/).
