@@ -9,6 +9,7 @@ import {
   ScreenSpaceEventType,
   type Viewer,
 } from 'cesium';
+import { pickWithout } from '../globe/unpickable';
 import { cellPositionAt } from '../layers/vector/cells';
 import { useClock } from '../time/clockStore';
 import { isClusterPick } from '../layers/vector/clusters';
@@ -26,7 +27,8 @@ export function attachStormInteraction(viewer: Viewer): () => void {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const pickPx = coarse ? 22 : 3;
   handler.setInputAction((m: { position: Cartesian2 }) => {
-    for (const p of viewer.scene.drillPick(m.position, 4, pickPx, pickPx)) {
+    const picks = pickWithout(() => viewer.scene.drillPick(m.position, 4, pickPx, pickPx));
+    for (const p of picks) {
       if (isClusterPick(p?.id)) {
         // Zoom to the cluster's pins (they split apart once there's room).
         const pts = p.id.entities

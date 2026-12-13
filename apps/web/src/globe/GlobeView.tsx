@@ -13,6 +13,7 @@ import {
   Terrain,
   Viewer,
 } from 'cesium';
+import { pickWithout } from './unpickable';
 import { LayerManager } from '../layers/LayerManager';
 import { LAYERS } from '../layers/registry';
 import type { Tooltip } from '../layers/vector/geojsonLayer';
@@ -95,7 +96,7 @@ export function GlobeView() {
       cancelAnimationFrame(pending);
       const pos = Cartesian2.clone(m.endPosition);
       pending = requestAnimationFrame(() => {
-        const picks = scene.drillPick(pos, 6);
+        const picks = pickWithout(() => scene.drillPick(pos, 6));
         const seen = new Set<string>();
         const items: Tooltip[] = [];
         for (const p of picks) {
