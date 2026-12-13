@@ -8,18 +8,15 @@ import { useClock } from '../../time/clockStore';
 import { targetAt } from '../../storms/target';
 import type { LayerContext, LayerDef, LayerInstance, TimeState } from '../types';
 import { Radar3dControls } from './Radar3dControls';
+import { budget } from '../../perf/tier';
 
 /** Gates farther than this from the storm are left out. */
 const RADIUS_M = 110_000;
 /** Lowest gate kept by the worker; the slider can only raise it. */
 const DECODE_MIN_DBZ = 10;
 
-/** Point budget by device: phones and small screens get fewer sprites. */
-export function pointBudget(): number {
-  const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-  const small = typeof window !== 'undefined' && window.innerWidth < 900;
-  return coarse || small ? 250_000 : 600_000;
-}
+/** Point budget from the quality tier (perf/tier.ts). */
+export const pointBudget = (): number => budget().radarPoints;
 
 /** East/north metres of a point from a radar (flat approximation, fine within 230 km). */
 function enuOffset(site: RadarSite, lat: number, lon: number) {

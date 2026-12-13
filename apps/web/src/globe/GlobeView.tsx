@@ -24,6 +24,7 @@ import { useHover } from './hoverStore';
 import { clusterTooltip } from './clusterTooltip';
 import { isClusterPick } from '../layers/vector/clusters';
 import { baseImagery, nightLights } from './imagery';
+import { attachQuality } from '../perf/applyQuality';
 import './GlobeView.css';
 
 const ionToken = import.meta.env.VITE_CESIUM_ION_TOKEN;
@@ -78,6 +79,7 @@ export function GlobeView() {
     night.brightness = 1.6;
 
     viewer.camera.setView({ destination: HOME });
+    const detachQuality = attachQuality(viewer);
 
     // Dev only: lets browser tests move the camera (stripped from production builds).
     if (import.meta.env.DEV) (window as unknown as { __viewer?: unknown }).__viewer = viewer;
@@ -141,6 +143,7 @@ export function GlobeView() {
 
     return () => {
       unsubCase();
+      detachQuality();
       detachTour();
       detachStorms();
       handler.destroy();

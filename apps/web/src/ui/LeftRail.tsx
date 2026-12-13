@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLayers } from '../layers/layerStore';
 import { GROUP_ORDER, LAYERS } from '../layers/registry';
 import type { LayerDef } from '../layers/types';
+import { QualitySection } from './QualitySection';
 import { TopStorms } from './TopStorms';
 import { useUi } from './uiStore';
 import './LeftRail.css';
@@ -76,6 +77,10 @@ export function LeftRail() {
             </ul>
           </div>
         ))}
+      </section>
+      <section className="rail-section">
+        <h2 className="rail-head static">Display</h2>
+        <QualitySection />
       </section>
     </aside>
   );

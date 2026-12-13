@@ -101,7 +101,7 @@
   top: 26px;
   transform: translateX(-50%);
   font-size: 9.5px;
-  color: #56687a;
+  color: var(--text-dim);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -189,6 +189,16 @@
   }
   .sc-buttons .sc-btn:not(.play),
   .sc-speeds .sc-speed:not(.on) {
+    display: none;
+  }
+  /* Ride on top of the half-open sheet (55% of the space below the top bar), hide when full. */
+  .scrubber {
+    transition: bottom var(--dur) var(--ease);
+  }
+  .app.sheet-half .scrubber {
+    bottom: calc(0.55 * (100dvh - 64px) + 8px);
+  }
+  .app.sheet-full .scrubber {
     display: none;
   }
 }

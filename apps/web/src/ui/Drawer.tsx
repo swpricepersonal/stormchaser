@@ -17,9 +17,8 @@ import { StationsList } from './StationsSection';
 import { PinButton } from '../wall/Wall';
 import { WebcamsList } from './WebcamsSection';
 import { useUi } from './uiStore';
+import { useSheetDrag } from './useSheetDrag';
 import './Drawer.css';
-
-const LATER_SECTIONS = ['Radar', 'Satellite', 'Streams'];
 
 function Section({
   title,
@@ -33,13 +32,15 @@ function Section({
   const [open, setOpen] = useState(true);
   return (
     <section className="dr-section">
-      <button className="dr-section-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>{title}</span>
-        {count !== undefined && <span className="mono dr-count">{count}</span>}
-        <span aria-hidden className="dr-caret">
-          {open ? '–' : '+'}
-        </span>
-      </button>
+      <h3 className="dr-h">
+        <button className="dr-section-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span>{title}</span>
+          {count !== undefined && <span className="mono dr-count">{count}</span>}
+          <span aria-hidden className="dr-caret">
+            {open ? '–' : '+'}
+          </span>
+        </button>
+      </h3>
       {open && <div className="dr-section-body">{children}</div>}
     </section>
   );
@@ -124,6 +125,8 @@ function CellRow({ c, eventId, selected }: { c: Cell; eventId: string; selected:
 /** Storm drawer (right side on desktop, bottom sheet on phones). */
 export function Drawer() {
   const open = useUi((s) => s.drawerOpen);
+  const full = useUi((s) => s.sheetFull);
+  const sheetDrag = useSheetDrag();
   const event = useEvents(selectedEvent);
   const selectedId = useEvents((s) => s.selectedEventId);
   const selectedCellId = useEvents((s) => s.selectedCellId);
@@ -131,11 +134,17 @@ export function Drawer() {
   const cells = event?.cells ?? [];
   const selectedCell = cells.find((c) => c.id === selectedCellId);
   return (
-    <aside className={`drawer panel${open ? ' open' : ''}`} aria-label="Storm details">
+    <aside
+      className={`drawer panel${open ? ' open' : ''}${full ? ' full' : ''}`}
+      aria-label="Storm details"
+    >
       <button
         className="drawer-head"
         aria-expanded={open}
+        aria-controls="drawer-body"
+        title="Show or hide storm details (drag to resize on a phone)"
         onClick={() => useUi.getState().toggleDrawer()}
+        {...sheetDrag}
       >
         <span className="grabber" aria-hidden />
         <span className="drawer-title">
@@ -146,11 +155,12 @@ export function Drawer() {
           {open ? '›' : '‹'}
         </span>
       </button>
-      <div className="drawer-body">
+      <div className="drawer-body" id="drawer-body">
         {!event ? (
           <p className="empty">
-            Select a storm in Top storms or click a cell on the globe to see its score, cells and
-            stats here. Live streams arrive later in Phase 3.
+            {selectedId
+              ? 'This storm isn’t tracked at the time shown. Move the time slider back, or pick another storm.'
+              : 'Pick a storm from Top storms (the ☰ button on a phone) or tap a storm cell on the globe to see its score, cells, alerts and soundings here.'}
           </p>
         ) : (
           <>
@@ -206,14 +216,6 @@ export function Drawer() {
             <Section title="Expert">
               <ExpertPanel eventId={event.id} />
             </Section>
-            <ul className="drawer-sections">
-              {LATER_SECTIONS.map((s) => (
-                <li key={s}>
-                  <span>{s}</span>
-                  <span className="mono soon">Phase 3</span>
-                </li>
-              ))}
-            </ul>
           </>
         )}
       </div>

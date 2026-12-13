@@ -19,7 +19,7 @@ test('live view: globe, layers and time controls render without errors', async (
   await expect(page.locator('header.topbar')).toBeVisible();
   await expect(page.getByTestId('globe').locator('canvas')).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Layers' })).toBeAttached();
-  await expect(page.getByRole('group', { name: 'Time controls' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Time controls' })).toBeVisible();
   await expect(page.locator('.topbar .mode.live')).toBeVisible();
   // Let Cesium request its first tiles and the layers fetch their data.
   await page.waitForTimeout(4000);

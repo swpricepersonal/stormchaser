@@ -63,6 +63,10 @@ function keyFor(): { key: string; t: number | null } {
   return { key: `t-${slot}`, t: slot + (RUN_STEP_MIN - 1) * MINUTE };
 }
 
+let resync: (() => void) | null = null;
+/** Try the storm list again now (after an error) instead of waiting for the next poll. */
+export const retryEvents = () => resync?.();
+
 export function startEventsSync(): () => void {
   let current = '';
   const sync = () => {
@@ -99,9 +103,14 @@ export function startEventsSync(): () => void {
     );
   };
   sync();
+  resync = () => {
+    current = '';
+    sync();
+  };
   const unsub = useClock.subscribe(sync);
   const timer = setInterval(sync, 30_000);
   return () => {
+    resync = null;
     unsub();
     clearInterval(timer);
   };

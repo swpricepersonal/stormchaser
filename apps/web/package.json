@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "build:spikes": "node scripts/copy-cesium.mjs && vite build --outDir dist-spikes --mode spikes"
+    "build:spikes": "node scripts/copy-cesium.mjs && vite build --outDir dist-spikes --mode spikes",
+    "budget": "node scripts/check-budget.mjs"
   },
   "dependencies": {
     "@stormchaser/schema": "*",
@@ -24,6 +25,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

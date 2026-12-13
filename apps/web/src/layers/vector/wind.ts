@@ -2,8 +2,9 @@ import { Cartesian3, Cartesian4, Math as CMath } from 'cesium';
 import { API_BASE } from '../../storms/api';
 import { floorTo, isoMinutes, MINUTE } from '../../time/timeUtils';
 import { WindControls } from '../../wind/WindControls';
-import { WindParticles } from '../../wind/windPrimitive';
+import { WindParticles, type WindField } from '../../wind/windPrimitive';
 import { useWind, WIND_LEVELS, type WindLevel } from '../../wind/windStore';
+import { budget, useQuality } from '../../perf/tier';
 import type { LayerContext, LayerDef, LayerInstance, TimeState } from '../types';
 
 interface WindMeta {
@@ -11,12 +12,6 @@ interface WindMeta {
   cycle?: string;
   forecast_hour?: number;
   levels: Partial<Record<WindLevel, { key: string; scale: number; max_speed: number }>>;
-}
-
-/** 64k particles on desktop, 16k on phones and narrow screens. */
-function particleSide(): number {
-  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  return coarse || innerWidth < 700 ? 128 : 256;
 }
 
 const reducedMotion = () =>
@@ -61,7 +56,10 @@ function fetchImage(key: string): Promise<ImageBitmap> {
 
 function create(ctx: LayerContext): LayerInstance {
   const { viewer } = ctx;
-  const particles = viewer.scene.primitives.add(new WindParticles(particleSide())) as WindParticles;
+  const make = () =>
+    viewer.scene.primitives.add(new WindParticles(budget().windSide)) as WindParticles;
+  let particles = make();
+  let field: WindField | null = null;
   let slot = '';
   let want = '';
   let visible = true;
@@ -141,7 +139,8 @@ function create(ctx: LayerContext): LayerInstance {
         }
         const image = await fetchImage(info.key);
         if (want !== key || destroyed) return;
-        particles.setField({ image, scale: info.scale, maxSpeed: info.max_speed });
+        field = { image, scale: info.scale, maxSpeed: info.max_speed };
+        particles.setField(field);
         particles.show = visible;
         useWind.setState({
           info: {
@@ -166,6 +165,20 @@ function create(ctx: LayerContext): LayerInstance {
 
   const unsub = useWind.subscribe((s, p) => {
     if (s.level !== p.level) load();
+  });
+  // Quality tier changed: rebuild with the new particle count, keeping the current state.
+  const unsubTier = useQuality.subscribe((s, p) => {
+    if (s.tier === p.tier || budget().windSide === particles.side) return;
+    const old = particles;
+    particles = make();
+    particles.height = old.height;
+    particles.opacity = old.opacity;
+    particles.frozen = old.frozen;
+    particles.show = old.show;
+    if (field) particles.setField(field);
+    viewer.scene.primitives.remove(old);
+    want = ''; // refresh the status line's particle count
+    load();
   });
   particles.frozen = reducedMotion();
   particles.show = false;
@@ -193,6 +206,7 @@ function create(ctx: LayerContext): LayerInstance {
       destroyed = true;
       cancelAnimationFrame(raf);
       unsub();
+      unsubTier();
       useWind.setState({ info: null });
       viewer.scene.primitives.remove(particles);
     },

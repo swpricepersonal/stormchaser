@@ -1,3 +1,4 @@
+import { budget } from '../../perf/tier';
 import {
   Credit,
   Rectangle,
@@ -83,9 +84,9 @@ export function frameProvider(layer: string, level: number, t: number) {
 }
 
 /** Frames to keep loading after the shown one: more when playing fast. */
-export function aheadCount(playing: boolean, speed: number): number {
+export function aheadCount(playing: boolean, speed: number, maxExtra = 3): number {
   if (!playing) return 1;
-  return speed >= 16 ? 4 : speed >= 4 ? 3 : 2;
+  return 1 + Math.min(maxExtra, speed >= 16 ? 3 : speed >= 4 ? 2 : 1);
 }
 
 /** The `n` frames after `f` (none if `f` is undefined). */
@@ -187,7 +188,7 @@ class GibsInstance implements LayerInstance {
     const t = this.t;
     if (!t) return;
     const { playing, speed } = useClock.getState();
-    const n = aheadCount(playing, speed);
+    const n = aheadCount(playing, speed, budget().satAhead);
     const fe = frameAt(this.eastFrames, t.time, HOLD, this.lastHold());
     const fw = frameAt(this.westFrames, t.time, HOLD, this.lastHold());
     this.east.set(fe, framesAfter(this.eastFrames, fe, n), playing);

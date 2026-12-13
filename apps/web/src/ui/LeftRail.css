@@ -57,7 +57,7 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #56687a;
+  color: var(--text-dim);
 }
 .layer-group ul {
   list-style: none;
@@ -92,7 +92,7 @@
 }
 kbd {
   font-size: 9.5px;
-  color: #56687a;
+  color: var(--text-dim);
   border: 1px solid var(--hairline);
   border-radius: 4px;
   padding: 0 4px;
@@ -243,7 +243,7 @@ kbd {
 .storm-asof {
   margin: 6px 0 0;
   font-size: 9.5px;
-  color: #56687a;
+  color: var(--text-dim);
 }
 .empty.error {
   color: #ff8080;
@@ -292,11 +292,13 @@ kbd {
   font-size: 10px;
   color: var(--amber) !important;
 }
-.wind-levels {
+.wind-levels,
+.seg {
   display: flex;
   gap: 4px;
 }
-.wind-level {
+.wind-level,
+.seg-btn {
   flex: 1;
   padding: 3px 0;
   border: 1px solid var(--hairline);
@@ -306,10 +308,40 @@ kbd {
   font-size: 11px;
   cursor: pointer;
 }
-.wind-level.on {
+.wind-level.on,
+.seg-btn.on {
   border-color: var(--accent);
   color: var(--accent);
 }
 .wind-note {
   color: var(--text-dim) !important;
+}
+.quality {
+  padding: 6px 0 2px;
+}
+.quality-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.empty-btn {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  cursor: pointer;
+}
+.empty.error p {
+  margin: 0;
 }

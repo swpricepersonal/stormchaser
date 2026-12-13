@@ -1,11 +1,11 @@
 /* Stormchaser design tokens: dark mission control. See docs/DEVELOPMENT_PLAN.md §5.1 */
 :root {
   --bg: #06080b;
-  --panel: rgba(14, 18, 24, 0.72);
+  --panel: rgba(14, 18, 24, 0.8);
   --panel-solid: #0e1218;
   --hairline: #1e2a36;
   --text: #d7e3ee;
-  --text-dim: #7d8fa1;
+  --text-dim: #8d9fb2; /* ≥ 4.5:1 on panels even over bright globe areas */
   --accent: #3de0ff;
   --accent-dim: rgba(61, 224, 255, 0.18);
   --amber: #ffb020;

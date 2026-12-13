@@ -22,8 +22,11 @@ const CELL_VIEW_HEIGHT_M = 350_000;
 /** Click a cell to select it; fly to picks from the list; keep a followed cell centered. */
 export function attachStormInteraction(viewer: Viewer): () => void {
   const handler = new ScreenSpaceEventHandler(viewer.scene.canvas);
+  // Fingers are blunt: on touch screens a tap picks anything within ~22 px.
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const pickPx = coarse ? 22 : 3;
   handler.setInputAction((m: { position: Cartesian2 }) => {
-    for (const p of viewer.scene.drillPick(m.position, 4)) {
+    for (const p of viewer.scene.drillPick(m.position, 4, pickPx, pickPx)) {
       if (isClusterPick(p?.id)) {
         // Zoom to the cluster's pins (they split apart once there's room).
         const pts = p.id.entities

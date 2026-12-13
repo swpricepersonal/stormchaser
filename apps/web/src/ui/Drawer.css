@@ -49,22 +49,6 @@
   overflow-y: auto;
   padding: 4px 14px 14px;
 }
-.drawer-sections {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0 0;
-}
-.drawer-sections li {
-  display: flex;
-  justify-content: space-between;
-  padding: 9px 0;
-  border-top: 1px solid var(--hairline);
-  font-size: 13px;
-  color: var(--text-dim);
-}
-.soon {
-  color: #3b4b5b;
-}
 @media (max-width: 720px) {
   .drawer {
     top: auto;
@@ -72,10 +56,23 @@
     right: 0;
     bottom: 0;
     width: auto;
-    height: 55%;
+    /* Full height below the top bar; half and peek slide it down (useSheetDrag.ts). */
+    height: calc(100% - 64px);
     border-radius: var(--radius) var(--radius) 0 0;
     border-bottom: 0;
     transform: translateY(calc(100% - 52px));
+  }
+  .drawer.open {
+    transform: translateY(45%);
+  }
+  .drawer.open.full {
+    transform: none;
+  }
+  .drawer.dragging {
+    transition: none;
+  }
+  .drawer-head {
+    touch-action: none;
   }
   .drawer-toggle {
     display: none;
@@ -83,6 +80,13 @@
   /* The scrubber floats over the bottom of the sheet: leave room to scroll past it. */
   .drawer .drawer-body {
     padding-bottom: 140px;
+  }
+  /* Half open: the lower 45% is off screen, so let the content scroll up past it. */
+  .drawer.open:not(.full) .drawer-body {
+    padding-bottom: calc(0.45 * (100dvh - 64px) + 16px);
+  }
+  .drawer.full .drawer-body {
+    padding-bottom: 24px;
   }
   .grabber {
     display: block;
@@ -193,7 +197,7 @@
 .dr-foot {
   margin: 10px 0 0;
   font-size: 10px;
-  color: #56687a;
+  color: var(--text-dim);
 }
 .cell-list {
   list-style: none;
@@ -441,4 +445,8 @@
 }
 .stn-foot .dr-foot {
   margin: 0;
+}
+.dr-h {
+  margin: 0;
+  font: inherit;
 }

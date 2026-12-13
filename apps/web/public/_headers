@@ -1,0 +1,16 @@
+# Cloudflare Pages response headers (docs/DEVELOPMENT_PLAN.md Phase 5: performance budget).
+# Built JS/CSS have content hashes in their names, so they never change: cache for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Cesium's static workers and assets are copied unhashed per Cesium version: a week.
+/cesium/*
+  Cache-Control: public, max-age=604800
+
+# The page and service worker must always be fresh so a deploy takes effect.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache

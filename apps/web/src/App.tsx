@@ -14,9 +14,12 @@ import { TourCaption } from './tour/TourCaption';
 import { startWebcamsSync } from './webcams/webcamsStore';
 import { HoverCard } from './ui/HoverCard';
 import { LeftRail } from './ui/LeftRail';
+import { LiveAnnouncer } from './ui/LiveAnnouncer';
 import { Scrubber } from './ui/Scrubber';
 import { TopBar } from './ui/TopBar';
 import { useKeyboard } from './ui/useKeyboard';
+import { useUi } from './ui/uiStore';
+import { startMobileLayout } from './ui/mobileLayout';
 import './App.css';
 
 // Before first render: restore layer settings and read ?case=/&t= so the globe starts at the right time.
@@ -30,8 +33,10 @@ export function App() {
   useEffect(() => startEventsSync(), []);
   useEffect(() => startStationsSync(), []);
   useEffect(() => startWebcamsSync(), []);
+  useEffect(() => startMobileLayout(), []);
+  const sheet = useUi((s) => (s.sheetFull ? 'sheet-full' : s.drawerOpen ? 'sheet-half' : ''));
   return (
-    <div className="app">
+    <div className={`app ${sheet}`}>
       <GlobeView />
       <TopBar />
       <LeftRail />
@@ -42,6 +47,7 @@ export function App() {
       <Wall />
       <WebcamViewer />
       <AppBanner />
+      <LiveAnnouncer />
     </div>
   );
 }

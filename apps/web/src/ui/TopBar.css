@@ -174,13 +174,23 @@
     display: none;
   }
   .topbar {
-    gap: 6px;
+    gap: 4px;
   }
   .clock .sec {
     display: none;
   }
   .tb-btn {
-    padding: 0 8px;
+    padding: 0 6px;
+  }
+  /* Full width under the top bar, whatever button opened it. */
+  .case-list {
+    position: fixed;
+    top: 58px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    z-index: 30;
   }
 }
 .wall-btn.on,

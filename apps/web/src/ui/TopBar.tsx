@@ -5,7 +5,7 @@ import { dayLabel, hhmmZ } from '../time/timeUtils';
 import { useEvents } from '../storms/eventsStore';
 import { useTour } from '../tour/tourStore';
 import { useWall } from '../wall/wallStore';
-import { useUi } from './uiStore';
+import { isNarrow, useUi } from './uiStore';
 import './TopBar.css';
 
 function useNow() {
@@ -18,7 +18,8 @@ function useNow() {
 }
 
 function CaseMenu() {
-  const [open, setOpen] = useState(false);
+  const open = useUi((s) => s.caseMenuOpen);
+  const setOpen = useUi.getState().setCaseMenu;
   const ref = useRef<HTMLDivElement>(null);
   const caseId = useClock((s) => s.caseId);
   useEffect(() => {
@@ -31,7 +32,7 @@ function CaseMenu() {
       window.removeEventListener('pointerdown', close);
       window.removeEventListener('keydown', esc);
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   return (
     <div className="case-menu" ref={ref}>
@@ -57,6 +58,7 @@ function CaseMenu() {
               onClick={() => {
                 useClock.getState().openCase(c);
                 setOpen(false);
+                if (isNarrow()) useUi.getState().setRail(false); // let the globe show the case
               }}
             >
               <span className="case-name">{c.name}</span>

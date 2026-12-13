@@ -15,6 +15,17 @@ body,
   color: var(--text);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
+  /* No pull-to-refresh or rubber-banding while panning the globe. */
+  overscroll-behavior: none;
+}
+/* Every finger gesture on the globe goes to Cesium (pan, pinch-zoom, two-finger tilt). */
+.globe canvas {
+  touch-action: none;
+}
+/* Keyboard focus is always visible (mouse clicks don't show it). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 button {
   font: inherit;
@@ -39,4 +50,14 @@ button {
 }
 .cesium-widget-credits {
   font-size: 10px !important;
+}
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

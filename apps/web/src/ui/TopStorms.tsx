@@ -1,20 +1,36 @@
-import { useEvents } from '../storms/eventsStore';
+import { retryEvents, useEvents } from '../storms/eventsStore';
 import { pct } from '../storms/format';
 import { useClock } from '../time/clockStore';
 import { hhmmZ } from '../time/timeUtils';
+import { useUi } from './uiStore';
 
 export function TopStorms() {
   const { events, state, error, validTime, selectedEventId } = useEvents();
   const mode = useClock((s) => s.mode);
   if (state === 'loading' && !events.length) return <p className="empty">Loading storms…</p>;
-  if (state === 'error') return <p className="empty error">Storm list unavailable ({error}).</p>;
+  if (state === 'error')
+    return (
+      <div className="empty error" role="alert">
+        <p>
+          Can’t reach the storm service{navigator.onLine ? '' : ' (you’re offline)'}. Trying again
+          every 30 s.
+        </p>
+        <button className="empty-btn" onClick={retryEvents}>
+          Retry now
+        </button>
+        <span className="sr-only">{error}</span>
+      </div>
+    );
   if (!events.length)
     return (
       <p className="empty">
         {mode === 'live' ? (
           <>
-            No significant storms right now. Open the <b>Case library</b> to replay a historic
-            outbreak.
+            No significant storms right now.{' '}
+            <button className="link-btn" onClick={() => useUi.getState().setCaseMenu(true)}>
+              Replay a historic outbreak
+            </button>{' '}
+            from the case library.
           </>
         ) : (
           'No tracked storms at this time. Storm tracking for this case may not have been backfilled yet.'

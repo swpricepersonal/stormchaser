@@ -7,6 +7,7 @@ describe('satellite loop preloading', () => {
     expect(aheadCount(false, 16)).toBe(1);
     expect(aheadCount(true, 1)).toBe(2);
     expect(aheadCount(true, 16)).toBe(4);
+    expect(aheadCount(true, 16, 1)).toBe(2); // low tier
     expect(framesAfter(frames, 20, 2)).toEqual([30, 40]);
     expect(framesAfter(frames, 50, 3)).toEqual([]);
     expect(framesAfter(frames, undefined, 3)).toEqual([]);

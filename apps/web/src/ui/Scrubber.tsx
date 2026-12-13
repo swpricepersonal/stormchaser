@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLayers } from '../layers/layerStore';
 import type { TimeMarker } from '../layers/types';
 import { SPEEDS, useClock } from '../time/clockStore';
@@ -25,9 +25,15 @@ function useMarkers(): TimeMarker[] {
   }, [status, user]);
 }
 
-function ticks([a, b]: [number, number]): number[] {
+const TICK_STEPS = [0.5, 1, 2, 3, 6, 12, 24].map((h) => h * HOUR);
+/** Room one "03:00Z" label needs, px. */
+const TICK_PX = 56;
+
+/** Tick times: the finest step that fits the track's width. */
+export function ticks([a, b]: [number, number], widthPx = 600): number[] {
   const span = b - a;
-  const step = span > 12 * HOUR ? 3 * HOUR : span > 4 * HOUR ? HOUR : HOUR / 2;
+  const max = Math.max(2, Math.floor(widthPx / TICK_PX));
+  const step = TICK_STEPS.find((s) => span / s <= max) ?? TICK_STEPS[TICK_STEPS.length - 1]!;
   const out: number[] = [];
   for (let t = Math.ceil(a / step) * step; t <= b; t += step) out.push(t);
   return out;
@@ -37,6 +43,14 @@ export function Scrubber() {
   const { mode, time, range, playing, speed, following } = useClock();
   const trackRef = useRef<HTMLDivElement>(null);
   const markers = useMarkers();
+  const [trackW, setTrackW] = useState(600);
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setTrackW(e!.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [a, b] = range;
   const pct = (t: number) => ((t - a) / (b - a)) * 100;
 
@@ -57,7 +71,7 @@ export function Scrubber() {
 
   const clock = useClock.getState();
   return (
-    <div className="scrubber panel" role="group" aria-label="Time controls">
+    <div className="scrubber panel" role="region" aria-label="Time controls">
       <div className="sc-buttons">
         <button
           className="sc-btn"
@@ -104,7 +118,7 @@ export function Scrubber() {
         {markers.map((m, i) => (
           <span key={i} className={`sc-marker ${m.kind}`} style={{ left: `${pct(m.t)}%` }} />
         ))}
-        {ticks(range).map((t) => (
+        {ticks(range, trackW).map((t) => (
           <span key={t} className="sc-tick mono" style={{ left: `${pct(t)}%` }}>
             {hhmmZ(t)}
           </span>

@@ -30,7 +30,18 @@ export default defineConfig(({ mode }) => ({
               'spikes/data-access': 'spikes/data-access.html',
             },
           }
-        : undefined,
+        : {
+            // Cesium (~4.5 MB) and other libraries change rarely: separate chunks stay cached
+            // across app deploys. Sizes are checked by scripts/check-budget.mjs.
+            output: {
+              codeSplitting: {
+                groups: [
+                  { name: 'cesium', test: /node_modules[\\/](@cesium|cesium)[\\/]/ },
+                  { name: 'vendor', test: /node_modules[\\/]/ },
+                ],
+              },
+            },
+          },
   },
   test: { include: ['src/**/*.test.ts'] },
 }));
