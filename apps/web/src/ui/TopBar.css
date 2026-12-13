@@ -183,7 +183,8 @@
     padding: 0 8px;
   }
 }
-.wall-btn.on {
+.wall-btn.on,
+.tour-btn.on {
   border-color: var(--accent-dim);
   color: var(--accent);
 }
@@ -194,4 +195,8 @@
   font-size: 10px;
   background: var(--accent-dim);
   color: var(--accent);
+}
+.tb-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

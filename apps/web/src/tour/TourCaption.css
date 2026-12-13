@@ -1,0 +1,131 @@
+.tour-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  z-index: 19;
+  width: min(560px, calc(100vw - 24px));
+  padding: 14px 18px 12px;
+  border-left: 3px solid var(--accent);
+  animation: tc-in 450ms var(--ease);
+}
+@keyframes tc-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+.tc-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.06em;
+}
+.tc-tag {
+  color: var(--accent);
+  font-weight: 600;
+}
+.tc-status {
+  text-transform: uppercase;
+}
+.tc-status.active {
+  color: var(--hz-flood);
+}
+.tc-status.decaying {
+  color: var(--amber);
+}
+.tc-score {
+  margin-left: auto;
+  font-size: 18px;
+  color: var(--text);
+}
+.tc-title {
+  margin: 4px 0 2px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tc-place {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.tc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tc-facts li {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--text);
+}
+.tc-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.tc-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.tc-progress {
+  flex: 1;
+  height: 2px;
+  background: var(--hairline);
+  overflow: hidden;
+}
+.tc-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  animation: tc-progress linear forwards;
+}
+@keyframes tc-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.tc-buttons {
+  display: flex;
+  gap: 4px;
+}
+.tc-buttons button {
+  width: 30px;
+  height: 28px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.tc-buttons button:hover {
+  border-color: var(--accent);
+}
+@media (max-width: 720px) {
+  .tour-caption {
+    bottom: 124px;
+    padding: 10px 12px;
+  }
+  .tc-title {
+    font-size: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-caption {
+    animation: none;
+  }
+}

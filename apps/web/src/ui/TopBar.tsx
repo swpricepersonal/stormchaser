@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CASES } from '../time/cases';
 import { useClock } from '../time/clockStore';
 import { dayLabel, hhmmZ } from '../time/timeUtils';
+import { useEvents } from '../storms/eventsStore';
+import { useTour } from '../tour/tourStore';
 import { useWall } from '../wall/wallStore';
 import { useUi } from './uiStore';
 import './TopBar.css';
@@ -80,6 +82,8 @@ export function TopBar() {
   const wallOpen = useWall((s) => s.open);
   const pinned = useWall((s) => s.tiles.length);
   const live = mode === 'live';
+  const touring = useTour((s) => s.active);
+  const hasStorms = useEvents((s) => s.events.length > 0);
   const behind = live && !following ? Math.round((now - time) / 60000) : 0;
 
   return (
@@ -115,6 +119,19 @@ export function TopBar() {
         </div>
       )}
       <CaseMenu />
+      <button
+        className={`tb-btn tour-btn${touring ? ' on' : ''}`}
+        aria-pressed={touring}
+        disabled={!hasStorms && !touring}
+        onClick={() => (touring ? useTour.getState().stop() : useTour.getState().start())}
+        title={hasStorms ? 'Tour the top storms (T)' : 'No storms to tour'}
+        aria-label="Tour the top storms"
+      >
+        <span className="long">Tour</span>
+        <span className="short" aria-hidden>
+          ◉
+        </span>
+      </button>
       <button
         className={`tb-btn wall-btn${wallOpen ? ' on' : ''}`}
         aria-pressed={wallOpen}

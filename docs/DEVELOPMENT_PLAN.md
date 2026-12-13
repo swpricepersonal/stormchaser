@@ -457,4 +457,11 @@ Build order:
 | 3.6 Source pins | ✅ Done | Station and webcam pins cluster into count badges when they overlap (Cesium `EntityCluster`, `layers/vector/clusters.ts`); cluster hover lists members, click zooms in. Webcam hover cards show the thumbnail (preloaded). Station pin click opens its row (charts) in the drawer; webcam pin click opens the viewer. Webcam list shows distance/bearing from the selected cell (else storm centre), up to 50 per storm. Stress test: 260 pins, no measurable frame-time change (33 ms either way in the preview pane). |
 | 3.4 Streams | ⏸ Skipped for now | Needs a YouTube Data API key; user chose to skip. |
 
+## 15. Phase 4 progress (started 2026-12-13)
+
+| Task | Status | Notes |
+|---|---|---|
+| 4.5 Tour mode | ✅ Done | `T` or the Tour button visits the top 5 storms (by score; ended ones last), 14 s each: tilted fly-in (3.5 s, framed to the storm's box), then a slow orbit, with a lower-third caption (name, place, status, score, up to four notable facts, curator note) and prev/pause/next/end controls. Any click, drag or wheel on the globe, Esc, or picking another storm ends it. Reduced motion: no flight or orbit. Checked on the 7 May 2024 replay (desktop and narrow). |
+
+
 Event chaining fixed (2026-12-13): single-linkage at 150 km / 3 h chained separate systems across states (Moore took in KS/MO/TX; 7 May 2024 ran from IA to OK, 12.5° of latitude). Cells now link only when within 80 km of each other at the same time (scans ≤ 10 min apart, every scan compared). Checked on national cells at all five case peaks: Moore → OK/TX; 7 May 2024 → a KS/OK event and a separate IA/KS/NE event; Mayfield's storm (AR/MO/TN/KY) is its own event; 27 Apr 2011's Mid-South core stays one event.

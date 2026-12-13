@@ -10,6 +10,7 @@ import { Drawer } from './ui/Drawer';
 import { AppBanner } from './ui/AppBanner';
 import { Wall } from './wall/Wall';
 import { WebcamViewer } from './ui/WebcamsSection';
+import { TourCaption } from './tour/TourCaption';
 import { startWebcamsSync } from './webcams/webcamsStore';
 import { HoverCard } from './ui/HoverCard';
 import { LeftRail } from './ui/LeftRail';
@@ -37,6 +38,7 @@ export function App() {
       <Drawer />
       <Scrubber />
       <HoverCard />
+      <TourCaption />
       <Wall />
       <WebcamViewer />
       <AppBanner />

@@ -19,6 +19,7 @@ import type { Tooltip } from '../layers/vector/geojsonLayer';
 import { caseById } from '../time/cases';
 import { useClock } from '../time/clockStore';
 import { attachStormInteraction } from '../storms/globeSync';
+import { attachTourCamera } from '../tour/tourCamera';
 import { useHover } from './hoverStore';
 import { clusterTooltip } from './clusterTooltip';
 import { isClusterPick } from '../layers/vector/clusters';
@@ -80,6 +81,7 @@ export function GlobeView() {
 
     const manager = new LayerManager(viewer, LAYERS);
     const detachStorms = attachStormInteraction(viewer);
+    const detachTour = attachTourCamera(viewer);
 
     // Hover: collect tooltips of everything under the cursor (stacked warnings, watches…).
     const handler = new ScreenSpaceEventHandler(scene.canvas);
@@ -136,6 +138,7 @@ export function GlobeView() {
 
     return () => {
       unsubCase();
+      detachTour();
       detachStorms();
       handler.destroy();
       cancelAnimationFrame(pending);
