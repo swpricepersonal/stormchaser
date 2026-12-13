@@ -1,5 +1,9 @@
 """One ingest run: warnings, reports and radar cells -> tracked cells -> ranked events.
 
+Cells come from our own tracker on the MRMS reflectivity mosaic (``celltrack.py``) from October
+2020 on, annotated with the radars' storm attributes; before that, or when MRMS is unavailable,
+from stitching the radars' own storm tracks (``tracking.py``).
+
 Publishes (under ``live/`` or ``replay/<time>/``): ``warnings.json``, ``events.json`` and a
 ``state.json`` that carries cell and event ids over to the next run, plus ``status.json``
 (per-source health) and, for scheduled runs, the cron drift log.
@@ -15,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from . import celltrack
 from .events import build_events, event_index
 from .http import client
 from .publish import Publisher
@@ -213,8 +218,36 @@ def run(valid_time: datetime) -> dict:
             [],
         )
 
+    tracker_note = {"note": ""}
+
+    def mrms_tracker() -> dict | None:
+        if valid_time < MRMS_START:  # not an error: the AWS archive starts in October 2020
+            tracker_note["note"] = "MRMS starts in October 2020: radar storm tracks used"
+            return None
+        with client() as http:
+            return celltrack.run_tracker(http, state.get("mrms"), valid_time, observations)
+
+    tracker = h.run(
+        "mrms_tracker",
+        mrms_tracker,
+        lambda r: (
+            tracker_note["note"]
+            or (
+                f"{r['frames']} frames, {len(r['tracks'])} tracks"
+                + (" (restarted)" if r["restarted"] else "")
+            )
+        ),
+        None,
+    )
+
     t0 = time.perf_counter()
-    cells = track_cells(observations, previous=state.get("cells", {}))
+    if tracker:
+        cells = celltrack.to_cells(tracker["tracks"], observations)
+        mrms_state = {k: tracker[k] for k in ("frame", "frame_key", "tracks")}
+    else:
+        cells = track_cells(observations, previous=state.get("cells", {}))
+        # Keep the tracker's last state: a short outage resumes with the same ids.
+        mrms_state = state.get("mrms")
     flash_grid = merge_grids(
         state.get("lightning"), new_flashes, keep_after=valid_time - CELL_WINDOW - LIGHTNING_WINDOW
     )
@@ -275,6 +308,7 @@ def run(valid_time: datetime) -> dict:
     new_state = {
         "valid_time": iso(valid_time),
         "cells": member_index(cells),
+        "mrms": mrms_state,
         "events": event_index(events),
         "lightning": flash_grid,
     }

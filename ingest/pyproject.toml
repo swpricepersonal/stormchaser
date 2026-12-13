@@ -12,6 +12,7 @@ dependencies = [
   "numpy>=2.5.5",
   "eccodes>=2.50.1",
   "eccodeslib>=2.50.0.34 ; sys_platform == 'linux'",
+  "scipy>=1.18.1",
 ]
 
 [dependency-groups]
