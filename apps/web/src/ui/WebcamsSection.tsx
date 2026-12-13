@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useClock } from '../time/clockStore';
 import { PinButton } from '../wall/Wall';
 import { type Webcam, WINDY_CREDIT } from '../webcams/api';
-import { selectedCell, useEvents } from '../storms/eventsStore';
+import { cellName } from '../storms/cellNames';
+import { selectedCell, selectedEvent, useEvents } from '../storms/eventsStore';
 import { useStations } from '../stations/stationsStore';
 import { compass } from '../storms/format';
 import { ageText, fromAnchor, NEAR_KM, useWebcams } from '../webcams/webcamsStore';
@@ -74,6 +75,7 @@ export function WebcamsList() {
   const anchor = useStations((s) => s.anchor);
   // With a cell picked, measure from it; otherwise from each camera's nearest cell.
   const cellPicked = useEvents((s) => !!selectedCell(s));
+  const event = useEvents(selectedEvent);
   const replay = useClock((s) => s.mode !== 'live');
   const [all, setAll] = useState(false);
   if (state === 'unavailable')
@@ -114,7 +116,7 @@ export function WebcamsList() {
             <span className="cam-title">{c.title}</span>
             <span className="cam-meta mono">
               {Math.round(c.distKm)} km{c.bearing !== null ? ` ${compass(c.bearing)}` : ''}
-              {c.from ? ` of ${c.from}` : ''}
+              {c.from ? ` of ${cellName(event, c.from)}` : ''}
               {c.updated ? ` · ${ageText(c.updated)}` : ''}
             </span>
           </button>
@@ -133,6 +135,7 @@ export function WebcamsList() {
 /** Larger view of one webcam with links to Windy (required) and its timelapse. */
 export function WebcamViewer() {
   const { openId, webcams } = useWebcams();
+  const event = useEvents(selectedEvent);
   const cam = webcams.find((c) => c.id === openId);
   const [timelapseFor, setTimelapseFor] = useState<string | null>(null);
   const timelapse = timelapseFor !== null && timelapseFor === openId;
@@ -158,7 +161,7 @@ export function WebcamViewer() {
               {[
                 cam.place,
                 cam.cellId
-                  ? `${Math.round(cam.cellKm)} km from cell ${cam.cellId}`
+                  ? `${Math.round(cam.cellKm)} km from ${cellName(event, cam.cellId)}`
                   : `${Math.round(cam.cellKm)} km from storm centre`,
                 cam.updated && `image ${ageText(cam.updated)}`,
               ]

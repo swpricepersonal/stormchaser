@@ -1,4 +1,6 @@
 import { Cartesian3, CustomDataSource, Entity, VerticalOrigin } from 'cesium';
+import { cellName } from '../../storms/cellNames';
+import { selectedEvent, useEvents } from '../../storms/eventsStore';
 import { ageText, NEAR_KM, useWebcams } from '../../webcams/webcamsStore';
 import type { LayerContext, LayerDef, LayerInstance } from '../types';
 import { enableClustering } from './clusters';
@@ -39,8 +41,10 @@ function create(ctx: LayerContext): LayerInstance {
 
   const draw = () => {
     const { webcams, state } = useWebcams.getState();
-    ds.entities.suspendEvents();
+    const event = selectedEvent(useEvents.getState());
+    // Remove before batching: see replaceEntities.ts.
     ds.entities.removeAll();
+    ds.entities.suspendEvents();
     for (const w of webcams) {
       ds.entities.add(
         new Entity({
@@ -55,7 +59,7 @@ function create(ctx: LayerContext): LayerInstance {
               color: WEBCAM_COLOR,
               lines: [
                 w.place,
-                w.cellId ? `${Math.round(w.cellKm)} km from cell ${w.cellId}` : '',
+                w.cellId ? `${Math.round(w.cellKm)} km from ${cellName(event, w.cellId)}` : '',
                 `image ${ageText(w.updated) || 'time unknown'} · click to view`,
               ].filter(Boolean),
             },

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { cellName } from '../storms/cellNames';
 import { cellPositionAt } from '../layers/vector/cells';
 import { selectedCell, selectedEvent, useEvents } from '../storms/eventsStore';
 import { useClock } from '../time/clockStore';
@@ -78,7 +79,7 @@ function currentAnchor(): StationsState['anchor'] {
     return {
       lat: (c.latitude * 180) / Math.PI,
       lon: (c.longitude * 180) / Math.PI,
-      label: cell.id,
+      label: cellName(selectedEvent(s), cell.id),
     };
   }
   const e = selectedEvent(s);

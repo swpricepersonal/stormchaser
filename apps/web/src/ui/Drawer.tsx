@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { cellName } from '../storms/cellNames';
 import { selectedEvent, useEvents } from '../storms/eventsStore';
 import {
   BREAKDOWN_LABELS,
@@ -89,7 +90,18 @@ function Overview({ e }: { e: StormEvent }) {
   );
 }
 
-function CellRow({ c, eventId, selected }: { c: Cell; eventId: string; selected: boolean }) {
+function CellRow({
+  c,
+  eventId,
+  name,
+  selected,
+}: {
+  c: Cell;
+  eventId: string;
+  name: string;
+  selected: boolean;
+}) {
+  const hover = (on: boolean) => useEvents.getState().setHoverCell(on ? c.id : null);
   const threat = cellThreat(c);
   const last = c.track.at(-1);
   const sm = c.summary;
@@ -98,6 +110,10 @@ function CellRow({ c, eventId, selected }: { c: Cell; eventId: string; selected:
       <button
         className={`cell-row${selected ? ' selected' : ''}`}
         onClick={() => useEvents.getState().select(eventId, selected ? null : c.id)}
+        onMouseEnter={() => hover(true)}
+        onMouseLeave={() => hover(false)}
+        onFocus={() => hover(true)}
+        onBlur={() => hover(false)}
       >
         <span
           className="cell-swatch"
@@ -105,11 +121,16 @@ function CellRow({ c, eventId, selected }: { c: Cell; eventId: string; selected:
           title={THREAT_LABEL[threat]}
         />
         <span className="cell-main">
-          <span className="cell-id mono">{c.id}</span>
+          <span className="cell-id mono" title={`Tracker id ${c.id}`}>
+            {name}
+          </span>
           <span className="cell-meta mono">
             {motionText(last)} · {sm?.max_dbz ?? '–'} dBZ
             {sm?.max_hail_in ? ` · ${sm.max_hail_in.toFixed(2)}″` : ''}
-            {last?.lightning_rate_fpm ? ` · ⚡${Math.round(last.lightning_rate_fpm)}/min` : ''}
+            {(last?.lightning_rate_fpm ?? 0) >= 0.5
+              ? ` · ⚡${Math.round(last!.lightning_rate_fpm!)}/min`
+              : ''}
+            {c.status !== 'active' && last ? ` · last seen ${hhmmZ(Date.parse(last.t))}` : ''}
           </span>
         </span>
         <span className="cell-flags mono">
@@ -201,7 +222,9 @@ export function Drawer() {
             <Section title="Cells" count={cells.length}>
               {selectedCellId && (
                 <div className="follow-bar">
-                  <span className="mono">{selectedCellId}</span>
+                  <span className="mono" title={`Tracker id ${selectedCellId}`}>
+                    {cellName(event, selectedCellId)}
+                  </span>
                   <button
                     className={`follow-btn${following ? ' on' : ''}`}
                     aria-pressed={following}
@@ -214,7 +237,7 @@ export function Drawer() {
                       kind: 'cell',
                       id: selectedCellId,
                       eventId: event.id,
-                      title: `Cell ${selectedCellId}`,
+                      title: cellName(event, selectedCellId),
                     }}
                   />
                 </div>
@@ -222,7 +245,13 @@ export function Drawer() {
               {selectedCell && <FlashRateChart cell={selectedCell} />}
               <ul className="cell-list">
                 {cells.slice(0, 25).map((c) => (
-                  <CellRow key={c.id} c={c} eventId={event.id} selected={c.id === selectedCellId} />
+                  <CellRow
+                    key={c.id}
+                    c={c}
+                    eventId={event.id}
+                    name={cellName(event, c.id)}
+                    selected={c.id === selectedCellId}
+                  />
                 ))}
               </ul>
               {cells.length > 25 && (

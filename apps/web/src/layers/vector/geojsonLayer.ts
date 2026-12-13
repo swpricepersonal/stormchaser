@@ -10,6 +10,7 @@ import {
   TimeInterval,
   TimeIntervalCollection,
 } from 'cesium';
+import { replaceEntities } from './replaceEntities';
 import { MINUTE } from '../../time/timeUtils';
 import type { LayerContext, LayerInstance, LayerStatus, TimeMarker, TimeState } from '../types';
 
@@ -152,10 +153,10 @@ export class VectorLayer implements LayerInstance {
 
   private rebuild() {
     const { entities } = this.ds;
-    entities.suspendEvents();
-    entities.removeAll();
-    for (const item of this.items) for (const e of toEntity(item)) entities.add(e);
-    entities.resumeEvents();
+    replaceEntities(
+      entities,
+      this.items.flatMap((item) => toEntity(item)),
+    );
     this.applyOpacity();
     this.report();
     this.ctx.requestRender();

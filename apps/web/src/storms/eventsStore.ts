@@ -20,6 +20,9 @@ interface EventsState {
   /** Camera keeps the selected cell centered as the clock moves. */
   following: boolean;
   setFollowing(on: boolean): void;
+  /** Cell under the pointer in the cell list (highlighted on the map). */
+  hoverCellId: string | null;
+  setHoverCell(id: string | null): void;
   select(eventId: string | null, cellId?: string | null, fly?: boolean): void;
 }
 
@@ -32,6 +35,8 @@ export const useEvents = create<EventsState>((set) => ({
   flyRequest: 0,
   following: false,
   setFollowing: (on) => set({ following: on }),
+  hoverCellId: null,
+  setHoverCell: (id) => set({ hoverCellId: id }),
   select: (eventId, cellId = null, fly = true) =>
     set((s) => ({
       selectedEventId: eventId,

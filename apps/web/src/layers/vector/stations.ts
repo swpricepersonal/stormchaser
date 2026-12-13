@@ -54,8 +54,9 @@ function create(ctx: LayerContext): LayerInstance {
 
   const draw = () => {
     const { stations, state } = useStations.getState();
-    ds.entities.suspendEvents();
+    // Remove before batching: see replaceEntities.ts.
     ds.entities.removeAll();
+    ds.entities.suspendEvents();
     for (const s of stations) {
       const position = Cartesian3.fromDegrees(s.lon, s.lat);
       // Billboard "up" = local north, so rotating by -direction points the staff into the wind.

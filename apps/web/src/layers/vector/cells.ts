@@ -1,26 +1,67 @@
 import {
   CallbackProperty,
+  Cartesian2,
   Cartesian3,
   Color,
   CustomDataSource,
   Entity,
   ExtrapolationType,
+  DistanceDisplayCondition,
+  HorizontalOrigin,
   JulianDate,
+  LabelStyle,
   PolylineDashMaterialProperty,
   SampledPositionProperty,
   TimeInterval,
   TimeIntervalCollection,
+  VerticalOrigin,
 } from 'cesium';
+import { cellNames } from '../../storms/cellNames';
 import { useEvents } from '../../storms/eventsStore';
 import { CELL_COLORS, cellThreat, motionText, THREAT_LABEL } from '../../storms/format';
 import type { Cell, CellTrackPoint, StormEvent } from '../../storms/types';
-import { MINUTE } from '../../time/timeUtils';
+import { hhmmZ, MINUTE } from '../../time/timeUtils';
 import type { LayerContext, LayerDef, LayerInstance } from '../types';
 
 /** A cell stays on the map this long after its last radar scan. */
-const HOLD = 12 * MINUTE;
+const HOLD = 20 * MINUTE; // matches the tracker's "active" window
 const PROJECT_MIN = 30;
 const KT_TO_KMH = 1.852;
+/** Highlight ring: cyan (the app's accent, absent from the radar colours) on a dark rim. */
+const RING_COLOR = '#3de0ff';
+const RING_PX = 40;
+const PULSE_MS = 900;
+/** Other cells fade to this while one is selected. */
+const DIM = 0.4;
+/** Cell names on the dots only show closer than this (camera distance, m). */
+const NAME_MAX_M = 1_500_000;
+
+let ring: HTMLCanvasElement | null = null;
+function ringImage(): HTMLCanvasElement {
+  if (ring) return ring;
+  const c = document.createElement('canvas');
+  c.width = c.height = RING_PX * 2;
+  const g = c.getContext('2d')!;
+  g.scale(2, 2);
+  const r = RING_PX / 2;
+  g.beginPath();
+  g.arc(r, r, r - 4, 0, Math.PI * 2);
+  g.lineWidth = 5;
+  g.strokeStyle = 'rgba(6,8,11,0.8)';
+  g.stroke();
+  g.lineWidth = 2.5;
+  g.strokeStyle = RING_COLOR;
+  g.stroke();
+  ring = c;
+  return c;
+}
+
+/** Pulse: the ring shrinks from 2.2× to 1× over PULSE_MS after a new selection. */
+export function pulseScale(sinceMs: number): number {
+  if (!(sinceMs >= 0) || sinceMs >= PULSE_MS) return 1;
+  const k = 1 - sinceMs / PULSE_MS;
+  return 1 + 1.2 * k * k;
+}
 
 const julian = (t: number) => JulianDate.fromDate(new Date(t));
 const ms = (p: CellTrackPoint) => Date.parse(p.t);
@@ -47,13 +88,28 @@ export function pointIndexAt(track: CellTrackPoint[], t: number): number {
   return i;
 }
 
-function cellEntities(c: Cell, e: StormEvent, selected: boolean, rank: number): Entity[] {
+interface Look {
+  selected: boolean;
+  hovered: boolean;
+  /** Another cell is selected: fade this one. */
+  dimmed: boolean;
+  /** Short name drawn by the dot (cells of the selected storm), else null. */
+  name: string | null;
+  pulseStart: number;
+}
+
+function cellEntities(c: Cell, e: StormEvent, rank: number, look: Look): Entity[] {
+  const { selected, hovered, dimmed, name } = look;
   const track = c.track;
   if (!track.length) return [];
   const threat = cellThreat(c);
-  const color = Color.fromCssColorString(CELL_COLORS[threat]);
+  const base = Color.fromCssColorString(CELL_COLORS[threat]);
+  const color = dimmed && !hovered ? base.withAlpha(DIM) : base;
   const start = ms(track[0]!);
-  const end = ms(track.at(-1)!) + HOLD;
+  const last = ms(track.at(-1)!);
+  // A selected cell stays on the map after it ends, at its last position, so picking an
+  // ended cell from the list still shows where it was.
+  const end = selected ? last + 7 * 24 * 60 * MINUTE : last + HOLD;
   const availability = new TimeIntervalCollection([
     new TimeInterval({ start: julian(start), stop: julian(end) }),
   ]);
@@ -88,7 +144,7 @@ function cellEntities(c: Cell, e: StormEvent, selected: boolean, rank: number): 
 
   const sm = c.summary;
   const tooltip = {
-    title: `${THREAT_LABEL[threat]} · ${c.id}`,
+    title: `${THREAT_LABEL[threat]} · Cell ${name ?? cellNames(e).get(c.id) ?? c.id}`,
     color: CELL_COLORS[threat],
     lines: [
       e.name.split(' · ')[0]!,
@@ -108,7 +164,85 @@ function cellEntities(c: Cell, e: StormEvent, selected: boolean, rank: number): 
   };
   const strong = threat === 'tornado' || threat === 'rotation';
   const lineWidth = selected ? 4 : strong ? 2.5 : 1.5;
+  const fade = dimmed && !hovered ? DIM : 1;
+  const current = () => track[Math.max(0, cachedIdx)];
+  const extra: Entity[] = [];
+  if (selected || hovered) {
+    extra.push(
+      new Entity({
+        id: `cell-${c.id}-ring`,
+        availability,
+        position: samples,
+        billboard: {
+          image: ringImage(),
+          width: RING_PX,
+          height: RING_PX,
+          color: hovered && !selected ? Color.WHITE.withAlpha(0.7) : Color.WHITE,
+          scale: selected
+            ? new CallbackProperty(() => pulseScale(performance.now() - look.pulseStart), false)
+            : 1,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      }),
+    );
+  }
+  if (selected) {
+    // Name and what the cell is doing now, beside the ring.
+    extra.push(
+      new Entity({
+        id: `cell-${c.id}-label`,
+        availability,
+        position: samples,
+        label: {
+          text: new CallbackProperty((time) => {
+            refresh(time!);
+            const p = current();
+            if (JulianDate.toDate(time!).getTime() > last + HOLD)
+              return `Cell ${name ?? c.id} · last seen ${hhmmZ(last)}`;
+            return [
+              `Cell ${name ?? c.id}`,
+              p?.max_dbz !== undefined ? `${Math.round(p.max_dbz)} dBZ` : '',
+              motionText(p).replace('→ ', ''),
+            ]
+              .filter(Boolean)
+              .join(' · ');
+          }, false),
+          font: '600 13px Inter, system-ui, sans-serif',
+          fillColor: Color.WHITE,
+          showBackground: true,
+          backgroundColor: Color.fromCssColorString('#0b1118').withAlpha(0.85),
+          backgroundPadding: new Cartesian2(7, 4),
+          horizontalOrigin: HorizontalOrigin.LEFT,
+          verticalOrigin: VerticalOrigin.CENTER,
+          pixelOffset: new Cartesian2(RING_PX / 2 + 4, 0),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      }),
+    );
+  } else if (name) {
+    extra.push(
+      new Entity({
+        id: `cell-${c.id}-name`,
+        availability,
+        position: samples,
+        label: {
+          text: name,
+          font: '600 11px Inter, system-ui, sans-serif',
+          fillColor: Color.WHITE.withAlpha(dimmed && !hovered ? 0.55 : 0.95),
+          outlineColor: Color.BLACK.withAlpha(0.85),
+          outlineWidth: 3,
+          style: LabelStyle.FILL_AND_OUTLINE,
+          horizontalOrigin: HorizontalOrigin.LEFT,
+          verticalOrigin: VerticalOrigin.CENTER,
+          pixelOffset: new Cartesian2(8, 0),
+          distanceDisplayCondition: new DistanceDisplayCondition(0, NAME_MAX_M),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      }),
+    );
+  }
   return [
+    ...extra,
     new Entity({
       id: `cell-${c.id}`,
       availability,
@@ -117,7 +251,7 @@ function cellEntities(c: Cell, e: StormEvent, selected: boolean, rank: number): 
       point: {
         pixelSize: selected ? 15 : strong ? 11 : rank < 3 ? 8 : 6,
         color,
-        outlineColor: selected ? Color.WHITE : Color.BLACK.withAlpha(0.7),
+        outlineColor: selected ? Color.WHITE : Color.BLACK.withAlpha(0.7 * fade),
         outlineWidth: selected ? 3 : 1.5,
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
@@ -129,7 +263,7 @@ function cellEntities(c: Cell, e: StormEvent, selected: boolean, rank: number): 
       polyline: {
         positions: pastPositions,
         width: lineWidth,
-        material: color.withAlpha(selected ? 0.95 : 0.6),
+        material: base.withAlpha(selected ? 1 : 0.6 * (dimmed && !hovered ? 0.5 : 1)),
       },
     }),
     new Entity({
@@ -139,12 +273,18 @@ function cellEntities(c: Cell, e: StormEvent, selected: boolean, rank: number): 
         positions: aheadPositions,
         width: lineWidth,
         material: new PolylineDashMaterialProperty({
-          color: color.withAlpha(0.85),
+          color: base.withAlpha(0.85 * fade),
           dashLength: 10,
         }),
       },
     }),
   ];
+}
+
+/** Last scanned position of a cell at or before time t, however old (for showing it). */
+export function cellLastPositionAt(c: Cell, t: number): Cartesian3 | undefined {
+  const p = c.track[pointIndexAt(c.track, t)];
+  return p && pos(p);
 }
 
 /** Current position of the selected cell at time t (for camera follow). */
@@ -158,14 +298,37 @@ function create(ctx: LayerContext): LayerInstance {
   const ds = new CustomDataSource('storm-cells');
   void ctx.viewer.dataSources.add(ds);
 
+  let pulseStart = -Infinity;
+  let pulseFrame = 0;
+  // The globe only redraws on request: keep asking while the ring pulses.
+  const pulse = () => {
+    pulseStart = performance.now();
+    cancelAnimationFrame(pulseFrame);
+    const tick = () => {
+      ctx.requestRender();
+      if (performance.now() - pulseStart < PULSE_MS) pulseFrame = requestAnimationFrame(tick);
+    };
+    tick();
+  };
+
   const draw = () => {
-    const { events, selectedCellId, state, error } = useEvents.getState();
-    ds.entities.suspendEvents();
+    const { events, selectedEventId, selectedCellId, hoverCellId, state, error } =
+      useEvents.getState();
+    // Remove before batching: see replaceEntities.ts.
     ds.entities.removeAll();
+    ds.entities.suspendEvents();
     let count = 0;
     events.forEach((e, rank) => {
+      const names = e.id === selectedEventId ? cellNames(e) : null;
       for (const c of e.cells ?? []) {
-        for (const ent of cellEntities(c, e, c.id === selectedCellId, rank)) ds.entities.add(ent);
+        const look: Look = {
+          selected: c.id === selectedCellId,
+          hovered: c.id === hoverCellId,
+          dimmed: selectedCellId !== null && c.id !== selectedCellId,
+          name: names?.get(c.id) ?? null,
+          pulseStart,
+        };
+        for (const ent of cellEntities(c, e, rank, look)) ds.entities.add(ent);
         count++;
       }
     });
@@ -183,9 +346,13 @@ function create(ctx: LayerContext): LayerInstance {
 
   draw();
   const unsub = useEvents.subscribe((s, prev) => {
+    const picked = s.selectedCellId !== prev.selectedCellId;
+    if (picked && s.selectedCellId) pulse();
     if (
       s.events !== prev.events ||
-      s.selectedCellId !== prev.selectedCellId ||
+      picked ||
+      s.selectedEventId !== prev.selectedEventId ||
+      s.hoverCellId !== prev.hoverCellId ||
       s.state !== prev.state
     )
       draw();
@@ -199,6 +366,7 @@ function create(ctx: LayerContext): LayerInstance {
     setOpacity: () => {}, // cells always draw at full strength (they are small)
     destroy: () => {
       unsub();
+      cancelAnimationFrame(pulseFrame);
       void ctx.viewer.dataSources.remove(ds, true);
     },
   };
@@ -209,7 +377,7 @@ export const cellsLayer: LayerDef = {
   label: 'Storm cells',
   group: 'Hazards',
   description:
-    'Storm cells tracked across radars: dot = current position (red tornado signature, amber rotation, green large hail), solid line = path so far, dashed = next 30 min if it keeps moving.',
+    'Storm cells tracked across radars: dot = current position (red tornado signature, amber rotation, green large hail), solid line = path so far, dashed = next 30 min if it keeps moving. The selected cell has a cyan ring; the selected storm’s cells show their short names.',
   attribution: 'NEXRAD storm attributes via Iowa Environmental Mesonet; tracking by Stormchaser',
   defaultOn: true,
   defaultOpacity: 1,
