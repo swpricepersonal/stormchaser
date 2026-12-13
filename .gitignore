@@ -19,5 +19,6 @@ __pycache__/
 # Large raw radar/satellite downloads (fixtures are small, curated files)
 ingest/.cache/
 apps/web/public/wasm/
+apps/web/public/boundaries/
 dist-spikes/
 .out/

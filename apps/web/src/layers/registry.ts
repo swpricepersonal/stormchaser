@@ -9,6 +9,7 @@ import { lightningLayer } from './vector/lightning';
 import { stationsLayer } from './vector/stations';
 import { webcamsLayer } from './vector/webcams';
 import { windLayer } from './vector/wind';
+import { boundariesLayer } from './vector/boundaries';
 
 /**
  * Every map layer, bottom to top. Adding a layer = adding an entry here.
@@ -26,6 +27,7 @@ export const LAYERS: LayerDef[] = [
   webcamsLayer,
   lightningLayer,
   windLayer,
+  boundariesLayer,
 ];
 
 export const GROUP_ORDER: LayerGroup[] = [
@@ -35,6 +37,7 @@ export const GROUP_ORDER: LayerGroup[] = [
   'Observations',
   'Satellite',
   'Outlooks',
+  'Map',
 ];
 
 export const layerDefaults = () =>

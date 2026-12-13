@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 import type { ClockMode } from '../time/clockStore';
 
 export type LayerGroup =
-  'Satellite' | 'Radar' | 'Expert' | 'Hazards' | 'Observations' | 'Outlooks' | 'Base';
+  'Satellite' | 'Radar' | 'Expert' | 'Hazards' | 'Observations' | 'Outlooks' | 'Map';
 
 export interface TimeState {
   mode: ClockMode;
