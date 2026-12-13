@@ -3,8 +3,17 @@ import { cellPositionAt } from '../layers/vector/cells';
 import { selectedCell, selectedEvent, useEvents } from '../storms/eventsStore';
 import { useClock } from '../time/clockStore';
 import { HOUR } from '../time/timeUtils';
-import { type Ob, type StationMeta, fetchNetwork, fetchObsDay } from './api';
+import {
+  type Ob,
+  type StationMeta,
+  buoysAvailable,
+  fetchBuoys,
+  fetchNetwork,
+  fetchStationObs,
+} from './api';
 import { bearingDeg, datesCovering, distanceKm } from './geo';
+
+const TEN_MIN = 600_000;
 import { Cartographic } from 'cesium';
 
 export const NEAREST = 10;
@@ -41,6 +50,21 @@ export function obAt(obs: Ob[], t: number): Ob | undefined {
   let best: Ob | undefined;
   for (const o of obs) if (o.t <= t && (!best || o.t > best.t)) best = o;
   return best && t - best.t <= OB_MAX_AGE ? best : undefined;
+}
+
+/** Short reading for a row: temp/dew, wind, waves (parts that are missing are left out). */
+export function obSummary(o: Ob): string {
+  const temp = [o.tmpf, o.dwpf]
+    .map((v) => (v === undefined ? undefined : `${Math.round(v)}°`))
+    .filter(Boolean)
+    .join('/');
+  return [
+    temp,
+    o.sknt !== undefined && `${Math.round(o.sknt)}${o.gust ? 'G' + Math.round(o.gust) : ''} kt`,
+    o.wvht !== undefined && `waves ${o.wvht.toFixed(1)} ft`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Selected cell's position at the clock time, else the selected event's centroid. */
@@ -82,7 +106,8 @@ export function startStationsSync(): () => void {
     // Re-pick stations when the anchor moves ~10 km; refetch obs when the date window changes.
     const aKey = `${e.id}:${anchor.lat.toFixed(1)},${anchor.lon.toFixed(1)}`;
     const dates = datesCovering(time - HISTORY, time);
-    const oKey = `${aKey}|${dates.join(',')}|${live ? Math.floor(Date.now() / (5 * 60_000)) : ''}`;
+    // Buoy windows are fetched per 10 minutes of clock time (ASOS by local date, cached).
+    const oKey = `${aKey}|${dates.join(',')}|${Math.floor(time / TEN_MIN)}|${live ? Math.floor(Date.now() / (5 * 60_000)) : ''}`;
     if (aKey === anchorKey && oKey === obsKey) return;
     const my = ++gen;
     anchorKey = aKey;
@@ -90,7 +115,11 @@ export function startStationsSync(): () => void {
     useStations.setState({ anchor, state: 'loading' });
 
     const states = e.states?.length ? e.states : [];
-    const metas = (await Promise.all(states.map(fetchNetwork))).flat();
+    const [asos, buoys] = await Promise.all([
+      Promise.all(states.map(fetchNetwork)).then((n) => n.flat()),
+      buoysAvailable(time) ? fetchBuoys(anchor.lat, anchor.lon, MAX_KM) : Promise.resolve([]),
+    ]);
+    const metas = [...asos, ...buoys];
     const nearest = metas
       .map((m) => ({ ...m, distKm: distanceKm(anchor.lat, anchor.lon, m.lat, m.lon) }))
       .filter((m) => m.distKm <= MAX_KM)
@@ -98,9 +127,7 @@ export function startStationsSync(): () => void {
       .slice(0, NEAREST);
     const stations: StationView[] = await Promise.all(
       nearest.map(async (m) => {
-        const obs = (await Promise.all(dates.map((d) => fetchObsDay(m, d, live))))
-          .flat()
-          .sort((a, b) => a.t - b.t);
+        const obs = await fetchStationObs(m, time - HISTORY, time, live);
         return { ...m, bearing: bearingDeg(anchor.lat, anchor.lon, m.lat, m.lon), obs };
       }),
     );

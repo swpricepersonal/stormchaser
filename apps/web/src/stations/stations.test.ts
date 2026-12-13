@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { barbParts } from './barbs';
 import { bearingDeg, datesCovering, distanceKm } from './geo';
-import { obAt } from './stationsStore';
+import { buoysAvailable } from './api';
+import { obAt, obSummary } from './stationsStore';
 
 describe('stations', () => {
   it('splits wind speed into barbs (5 kt rounding)', () => {
@@ -57,5 +58,20 @@ describe('lightning', async () => {
       { t: Date.parse('2021-12-11T03:00:00Z'), v: 12 },
     ]);
     expect(flashSeries(cell, Date.parse('2021-12-11T03:20:00Z'))).toHaveLength(2);
+  });
+});
+
+describe('buoys', () => {
+  it('are available only within the days NDBC keeps online', () => {
+    const now = Date.UTC(2026, 11, 13);
+    expect(buoysAvailable(now - 3_600_000, now)).toBe(true);
+    expect(buoysAvailable(now - 50 * 86_400_000, now)).toBe(false);
+  });
+
+  it('summarise readings without gaps for missing values', () => {
+    expect(obSummary({ t: 0, sknt: 5, gust: 7 })).toBe('5G7 kt');
+    expect(obSummary({ t: 0, tmpf: 68.4, dwpf: 66, sknt: 2, wvht: 4.9 })).toBe(
+      '68°/66° · 2 kt · waves 4.9 ft',
+    );
   });
 });

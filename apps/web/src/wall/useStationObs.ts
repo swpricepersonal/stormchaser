@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type Ob, type StationMeta, fetchObsDay } from '../stations/api';
-import { datesCovering } from '../stations/geo';
+import { type Ob, type StationMeta, fetchStationObs } from '../stations/api';
 import { HISTORY } from '../stations/stationsStore';
 import { useClock } from '../time/clockStore';
 import { MINUTE } from '../time/timeUtils';
@@ -9,7 +8,8 @@ import { MINUTE } from '../time/timeUtils';
 export function useStationObs(station: StationMeta): Ob[] | null {
   const time = useClock((s) => s.time);
   const live = useClock((s) => s.mode === 'live' && s.following);
-  const dates = datesCovering(time - HISTORY, time).join(',');
+  // Refetch per 10 minutes of clock time (cached for replay, refreshed every 5 min when live).
+  const slot = Math.floor(time / (10 * MINUTE));
   const [tick, setTick] = useState(0);
   const [obs, setObs] = useState<Ob[] | null>(null);
   useEffect(() => {
@@ -19,12 +19,13 @@ export function useStationObs(station: StationMeta): Ob[] | null {
   }, [live]);
   useEffect(() => {
     let alive = true;
-    Promise.all(dates.split(',').map((d) => fetchObsDay(station, d, live))).then((parts) => {
-      if (alive) setObs(parts.flat().sort((a, b) => a.t - b.t));
+    const end = (slot + 1) * 10 * MINUTE;
+    fetchStationObs(station, end - HISTORY - 10 * MINUTE, end, live).then((o) => {
+      if (alive) setObs(o);
     });
     return () => {
       alive = false;
     };
-  }, [station, dates, live, tick]);
+  }, [station, slot, live, tick]);
   return obs;
 }

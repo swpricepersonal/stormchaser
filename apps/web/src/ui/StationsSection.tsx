@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { barbCanvas } from '../stations/barbs';
-import type { Ob } from '../stations/api';
-import { HISTORY, obAt, type StationView, useStations } from '../stations/stationsStore';
+import { BUOY_NETWORK, type Ob } from '../stations/api';
+import { HISTORY, obAt, obSummary, type StationView, useStations } from '../stations/stationsStore';
 import { compass } from '../storms/format';
 import { useClock } from '../time/clockStore';
 import { hhmmZ } from '../time/timeUtils';
@@ -11,6 +11,8 @@ interface Series {
   label: string;
   unit: string;
   lines: { key: keyof Ob; color: string; name: string }[];
+  /** Shown only for stations that report it (buoys). */
+  optional?: boolean;
 }
 
 export const CHARTS: Series[] = [
@@ -31,6 +33,12 @@ export const CHARTS: Series[] = [
     ],
   },
   { label: 'Pressure', unit: 'hPa', lines: [{ key: 'mslp', color: '#c6a7ff', name: 'MSLP' }] },
+  {
+    label: 'Wave height',
+    unit: 'ft',
+    lines: [{ key: 'wvht', color: '#4da3ff', name: 'waves' }],
+    optional: true,
+  },
 ];
 
 const W = 280;
@@ -108,6 +116,10 @@ export function MiniChart({ obs, t, series }: { obs: Ob[]; t: number; series: Se
 
 function StationRow({ s, t, open }: { s: StationView; t: number; open: boolean }) {
   const o = obAt(s.obs, t);
+  const buoy = s.network === BUOY_NETWORK;
+  const charts = CHARTS.filter(
+    (c) => !c.optional || s.obs.some((ob) => c.lines.some((l) => ob[l.key] !== undefined)),
+  );
   const barb = barbCanvas(o?.sknt, o ? '#e8f1f8' : '#6b7c8c').toDataURL();
   const ref = useRef<HTMLLIElement>(null);
   // Bring the row into view when it opens (also when opened from a globe pin).
@@ -135,20 +147,18 @@ function StationRow({ s, t, open }: { s: StationView; t: number; open: boolean }
           </span>
           <span className="stn-meta mono">
             {Math.round(s.distKm)} km {compass(s.bearing)}
-            {o
-              ? ` · ${o.tmpf !== undefined ? Math.round(o.tmpf) + '°' : ''}${o.dwpf !== undefined ? '/' + Math.round(o.dwpf) + '°' : ''}${
-                  o.sknt !== undefined
-                    ? ` · ${Math.round(o.sknt)}${o.gust ? 'G' + Math.round(o.gust) : ''} kt`
-                    : ''
-                }`
-              : ' · no recent ob'}
+            {o ? ` · ${obSummary(o)}` : ' · no recent ob'}
           </span>
         </span>
-        {o?.wx && <span className="stn-wx mono">{o.wx}</span>}
+        {buoy ? (
+          <span className="stn-wx mono">{s.kind === 'buoy' ? 'buoy' : 'coastal'}</span>
+        ) : (
+          o?.wx && <span className="stn-wx mono">{o.wx}</span>
+        )}
       </button>
       {open && (
         <div className="stn-charts">
-          {CHARTS.map((c) => (
+          {charts.map((c) => (
             <MiniChart key={c.label} obs={s.obs} t={t} series={c} />
           ))}
           {o?.raw && <p className="stn-raw mono">{o.raw}</p>}
@@ -176,7 +186,7 @@ export function StationsList() {
   const { stations, state, anchor, openId } = useStations();
   const t = useClock((s) => Math.floor(s.time / 60_000) * 60_000);
   if (state === 'loading' && !stations.length) return <p className="empty">Loading stations…</p>;
-  if (!stations.length) return <p className="empty">No airport weather stations within 200 km.</p>;
+  if (!stations.length) return <p className="empty">No weather stations or buoys within 200 km.</p>;
   return (
     <>
       <p className="dr-foot mono stn-anchor">nearest to {anchor?.label}</p>

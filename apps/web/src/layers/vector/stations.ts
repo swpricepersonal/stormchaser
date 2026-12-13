@@ -34,6 +34,12 @@ export function obLine(s: StationView, t: number): string[] {
       ? `wind ${o.drct !== undefined ? compass(o.drct) + ' ' : ''}${Math.round(o.sknt)} kt${o.gust ? ` G${Math.round(o.gust)}` : ''}`
       : '',
     [o.mslp !== undefined && `${o.mslp.toFixed(1)} hPa`, o.wx].filter(Boolean).join(' · '),
+    [
+      o.wvht !== undefined && `waves ${o.wvht.toFixed(1)} ft`,
+      o.wtmp !== undefined && `water ${Math.round(o.wtmp)}°F`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
   ].filter(Boolean);
   const age = Math.round((t - o.t) / 60_000);
   lines.push(`${new Date(o.t).toISOString().slice(11, 16)}Z (${age} min old)`);
@@ -140,8 +146,8 @@ export const stationsLayer: LayerDef = {
   label: 'Weather stations',
   group: 'Observations',
   description:
-    'The 10 airport weather stations (ASOS) nearest the selected storm: wind barb (staff points into the wind; each full barb 10 kt), temperature in °F.',
-  attribution: 'ASOS observations via Iowa Environmental Mesonet',
+    'The 10 weather stations nearest the selected storm (airport ASOS, plus NDBC buoys and coastal stations within the last 45 days): wind barb (staff points into the wind; each full barb 10 kt), temperature in °F.',
+  attribution: 'ASOS observations via Iowa Environmental Mesonet; buoys: NOAA NDBC',
   defaultOn: true,
   defaultOpacity: 1,
   create,

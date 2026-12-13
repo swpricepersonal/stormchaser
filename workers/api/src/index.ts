@@ -1,3 +1,4 @@
+import { handleBuoys } from './buoys';
 import { type CronEnv, dispatchIngest } from './cron';
 import { handleEvents, handleLightning } from './events';
 import { handleProxy, type ProxyEnv } from './proxy';
@@ -77,6 +78,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
         return handleEvents(new URL(request.url), env.DATA);
       }
       if (pathname === '/lightning') return handleLightning(new URL(request.url), env.DATA);
+      if (pathname === '/buoys' || pathname.startsWith('/buoys/')) return handleBuoys(request, ctx);
       // Published ingest output, e.g. /data/events/latest.json
       if (pathname.startsWith('/data/')) {
         const key = pathname.slice('/data/'.length);
