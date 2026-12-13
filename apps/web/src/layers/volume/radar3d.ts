@@ -3,9 +3,9 @@ import { useRadar3d } from '../../radar/radar3dStore';
 import { MAX_SITE_KM, nearestSite, type RadarSite, volumeAt } from '../../radar/volumes';
 import { RadarVolumePrimitive } from '../../radar/volumePrimitive';
 import type { VolumeError, VolumeRequest, VolumeResult } from '../../radar/volume.worker';
-import { selectedCell, selectedEvent, useEvents } from '../../storms/eventsStore';
-import type { Cell } from '../../storms/types';
+import { useEvents } from '../../storms/eventsStore';
 import { useClock } from '../../time/clockStore';
+import { targetAt } from '../../storms/target';
 import type { LayerContext, LayerDef, LayerInstance, TimeState } from '../types';
 import { Radar3dControls } from './Radar3dControls';
 
@@ -19,23 +19,6 @@ export function pointBudget(): number {
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
   const small = typeof window !== 'undefined' && window.innerWidth < 900;
   return coarse || small ? 250_000 : 600_000;
-}
-
-/** Where to look: the selected cell, else the event's lead cell, else the event's centre. */
-export function targetAt(t: number): { lat: number; lon: number } | null {
-  const s = useEvents.getState();
-  const e = selectedEvent(s);
-  if (!e) return null;
-  const at = (c: Cell | undefined) => {
-    if (!c) return null;
-    let p = c.track[0];
-    for (const q of c.track) if (Date.parse(q.t) <= t) p = q;
-    return p ? { lat: p.lat, lon: p.lon } : null;
-  };
-  const cell = at(selectedCell(s)) ?? at(e.cells?.[0]);
-  if (cell) return cell;
-  const [w, so, ea, n] = e.bbox;
-  return { lat: (so + n) / 2, lon: (w + ea) / 2 };
 }
 
 /** East/north metres of a point from a radar (flat approximation, fine within 230 km). */

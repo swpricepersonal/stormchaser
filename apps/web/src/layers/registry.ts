@@ -1,5 +1,6 @@
 import { GIBS_PRODUCTS, gibsLayer } from './imagery/gibs';
 import { radarLayer } from './imagery/radar';
+import { hailSwathLayer, rotationTrackLayer } from './imagery/swaths';
 import { radar3dLayer } from './volume/radar3d';
 import type { LayerDef, LayerGroup } from './types';
 import { cellsLayer } from './vector/cells';
@@ -16,6 +17,8 @@ export const LAYERS: LayerDef[] = [
   ...GIBS_PRODUCTS.map(gibsLayer),
   radarLayer,
   radar3dLayer,
+  hailSwathLayer,
+  rotationTrackLayer,
   ...hazardLayers,
   cellsLayer,
   stationsLayer,
@@ -26,6 +29,7 @@ export const LAYERS: LayerDef[] = [
 export const GROUP_ORDER: LayerGroup[] = [
   'Hazards',
   'Radar',
+  'Expert',
   'Observations',
   'Satellite',
   'Outlooks',

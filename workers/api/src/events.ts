@@ -8,6 +8,7 @@
  *   GET /events/:id[?t=ISO]       one event, full detail
  *   GET /events/:id/history?from=&to=   score/status per run (≤ 3 days)
  *   GET /lightning[?t=ISO]        gridded GLM flashes of the same run (last 10-15 min)
+ *   GET /swaths[?t=ISO]           MRMS rotation/hail swath images per event, same run
  */
 
 export interface RunEntry {
@@ -124,18 +125,37 @@ export async function handleEvents(url: URL, bucket: R2Bucket): Promise<Response
     : json({ error: 'not found' }, 404, 30);
 }
 
-/** Gridded GLM flashes published with each run (`runs/.../HHMMZ.lightning.json`). */
-export async function handleLightning(url: URL, bucket: R2Bucket): Promise<Response> {
+/**
+ * A per-run side file (`runs/.../HHMMZ.<suffix>.json`, live copy `live/<suffix>.json`) for the
+ * run in force at `t`.
+ */
+async function handleRunFile(
+  url: URL,
+  bucket: R2Bucket,
+  suffix: string,
+  empty: Record<string, unknown>,
+): Promise<Response> {
   const tParam = url.searchParams.get('t');
   const t = parseTime(tParam);
   if (tParam && t === undefined) return json({ error: 'bad t' }, 400);
-  let key = 'live/lightning.json';
+  let key = `live/${suffix}.json`;
   if (t !== undefined) {
     const run = await runAt(bucket, t);
-    if (!run) return json({ valid_time: null, bins: {} }, 200, 30);
-    key = run.key.replace(/\.json$/, '.lightning.json');
+    if (!run) return json({ valid_time: null, ...empty }, 200, 30);
+    key = run.key.replace(/\.json$/, `.${suffix}.json`);
   }
-  const file = await readJson<{ valid_time: string; bins: Record<string, unknown> }>(bucket, key);
+  const file = await readJson<{ valid_time: string }>(bucket, key);
   const cache = t !== undefined && t < Date.now() - 3600_000 ? 3600 : 60;
-  return json(file ?? { valid_time: null, bins: {} }, 200, file ? cache : 30);
+  return json(file ?? { valid_time: null, ...empty }, 200, file ? cache : 30);
 }
+
+/** Gridded GLM flashes published with each run (`runs/.../HHMMZ.lightning.json`). */
+export const handleLightning = (url: URL, bucket: R2Bucket) =>
+  handleRunFile(url, bucket, 'lightning', { bins: {} });
+
+/**
+ * MRMS rotation-track and hail swath images per event (`runs/.../HHMMZ.swaths.json`); the PNGs
+ * themselves are served from /data/swaths/....
+ */
+export const handleSwaths = (url: URL, bucket: R2Bucket) =>
+  handleRunFile(url, bucket, 'swaths', { events: {} });

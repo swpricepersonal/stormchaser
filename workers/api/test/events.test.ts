@@ -3,6 +3,7 @@ import {
   dayKey,
   handleEvents,
   handleLightning,
+  handleSwaths,
   parseTime,
   pickRun,
   type RunEntry,
@@ -118,5 +119,23 @@ describe('/lightning', () => {
     });
     expect(await get('/lightning')).toMatchObject({ valid_time: '2026-12-12T20:00:00Z' });
     expect(await get('/lightning?t=2010-01-01T00:00Z')).toEqual({ valid_time: null, bins: {} });
+  });
+});
+
+describe('/swaths', () => {
+  const data = bucket({
+    'index/20240507.json': { runs: [run('2024-05-07T03:00:00Z')] },
+    'runs/20240507/0300Z.swaths.json': {
+      valid_time: '2024-05-07T03:00:00Z',
+      events: { E1: { window_min: 120, rot: { key: 'swaths/20240507/0300Z/E1-rot.png' } } },
+    },
+  });
+  const get = async (path: string) =>
+    (await handleSwaths(new URL('https://api.test' + path), data)).json();
+  it('serves the swath index of the run in force, empty without one', async () => {
+    expect(await get('/swaths?t=2024-05-07T03:05Z')).toMatchObject({
+      events: { E1: { window_min: 120 } },
+    });
+    expect(await get('/swaths')).toEqual({ valid_time: null, events: {} });
   });
 });

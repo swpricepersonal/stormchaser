@@ -60,3 +60,18 @@ class Publisher:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(obj, indent=2))
         return len(body)
+
+    def put_bytes(self, key: str, body: bytes, content_type: str, *, cache_seconds: int) -> int:
+        if self.s3:
+            self.s3.put_object(
+                Bucket=self.bucket,
+                Key=key,
+                Body=body,
+                ContentType=content_type,
+                CacheControl=f"public, max-age={cache_seconds}",
+            )
+        else:
+            path = LOCAL_OUT / key
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+        return len(body)

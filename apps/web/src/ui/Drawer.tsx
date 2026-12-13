@@ -10,6 +10,7 @@ import {
 } from '../storms/format';
 import type { Cell, StormEvent } from '../storms/types';
 import { hhmmZ } from '../time/timeUtils';
+import { ExpertPanel } from '../expert/ExpertSection';
 import { AlertsList } from './AlertsSection';
 import { FlashRateChart } from './FlashRateChart';
 import { StationsList } from './StationsSection';
@@ -18,7 +19,7 @@ import { WebcamsList } from './WebcamsSection';
 import { useUi } from './uiStore';
 import './Drawer.css';
 
-const LATER_SECTIONS = ['Radar', 'Satellite', 'Streams', 'Expert'];
+const LATER_SECTIONS = ['Radar', 'Satellite', 'Streams'];
 
 function Section({
   title,
@@ -201,6 +202,9 @@ export function Drawer() {
             </Section>
             <Section title="Webcams">
               <WebcamsList />
+            </Section>
+            <Section title="Expert">
+              <ExpertPanel eventId={event.id} />
             </Section>
             <ul className="drawer-sections">
               {LATER_SECTIONS.map((s) => (

@@ -27,6 +27,7 @@ from .sources.lightning import (
     fetch_lightning,
     merge_grids,
 )
+from .sources.mrms import MRMS_START, build_swaths
 from .sources.reports import fetch_reports
 from .sources.warnings import fetch_warnings
 from .timeutil import is_live, iso, parse_valid_time
@@ -228,6 +229,23 @@ def run(valid_time: datetime) -> dict:
     )
     h.timings["tracking"] = round((time.perf_counter() - t0) * 1000)
 
+    day, hhmm = f"{valid_time:%Y%m%d}", f"{valid_time:%H%M}"
+    swath_note = {"note": ""}
+
+    def swaths() -> tuple[dict, dict[str, bytes]]:
+        if valid_time < MRMS_START:  # not an error: the AWS archive starts in October 2020
+            swath_note["note"] = "MRMS swaths start in October 2020"
+            return {}, {}
+        with client() as http:
+            return build_swaths(http, valid_time, events, f"swaths/{day}/{hhmm}Z")
+
+    swath_index, swath_images = h.run(
+        "mrms_swaths",
+        swaths,
+        lambda r: swath_note["note"] or f"{len(r[0])} events, {len(r[1])} images",
+        ({}, {}),
+    )
+
     events_payload = {"valid_time": iso(valid_time), "events": events}
     new_state = {
         "valid_time": iso(valid_time),
@@ -264,6 +282,12 @@ def run(valid_time: datetime) -> dict:
     size += pub.put_json(
         events_key.replace(".json", ".lightning.json"), lightning_payload, cache_seconds=86400
     )
+    for key, png in swath_images.items():
+        size += pub.put_bytes(key, png, "image/png", cache_seconds=86400)
+    swaths_payload = {"valid_time": iso(valid_time), "events": swath_index}
+    size += pub.put_json(
+        events_key.replace(".json", ".swaths.json"), swaths_payload, cache_seconds=86400
+    )
     index = add_to_index(pub.get_json(index_key), valid_time, events)
     size += pub.put_json(index_key, index, cache_seconds=60)
     if live:
@@ -272,6 +296,7 @@ def run(valid_time: datetime) -> dict:
         )
         size += pub.put_json("live/events.json", events_payload)
         size += pub.put_json("live/lightning.json", lightning_payload)
+        size += pub.put_json("live/swaths.json", swaths_payload)
         size += pub.put_json("live/state.json", new_state, cache_seconds=0)
     status = {
         "ok": all(s["ok"] for s in h.sources),
