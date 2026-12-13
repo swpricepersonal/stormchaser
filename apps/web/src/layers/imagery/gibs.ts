@@ -1,14 +1,14 @@
 import {
   Credit,
-  ImageryLayer,
   Rectangle,
   WebMapTileServiceImageryProvider,
   WebMercatorTilingScheme,
 } from 'cesium';
 import { hhmmZ, isoSeconds, MINUTE, parseDuration, parseTime } from '../../time/timeUtils';
 import type { LayerContext, LayerDef, LayerInstance, TimeState } from '../types';
-import { frameAt, frameIntervals } from './frames';
-import { addImagery, removeImagery } from './stack';
+import { useClock } from '../../time/clockStore';
+import { frameAt } from './frames';
+import { FrameStack } from './frameStack';
 
 /**
  * NASA GIBS geostationary imagery (EPSG:3857 WMTS). Frame times come from the GIBS
@@ -68,16 +68,10 @@ async function fetchFrames(
   return parseDomain(domain, range);
 }
 
-function makeLayer(
-  layer: string,
-  level: number,
-  frames: number[],
-  lastHold: number,
-  clock: LayerContext['viewer']['clock'],
-  cutout?: Rectangle,
-) {
-  const provider = new WebMapTileServiceImageryProvider({
-    url: `${GIBS}/${layer}/default/{Time}/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.png`,
+/** Tiles of one frame (fixed time): the animation swaps whole layers, see FrameStack. */
+export function frameProvider(layer: string, level: number, t: number) {
+  return new WebMapTileServiceImageryProvider({
+    url: `${GIBS}/${layer}/default/${isoSeconds(t)}/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.png`,
     layer,
     style: 'default',
     format: 'image/png',
@@ -85,10 +79,20 @@ function makeLayer(
     tilingScheme: new WebMercatorTilingScheme(),
     maximumLevel: level,
     credit,
-    clock,
-    times: frameIntervals(frames, (t) => ({ Time: isoSeconds(t) }), HOLD, lastHold),
   });
-  return new ImageryLayer(provider, { cutoutRectangle: cutout });
+}
+
+/** Frames to keep loading after the shown one: more when playing fast. */
+export function aheadCount(playing: boolean, speed: number): number {
+  if (!playing) return 1;
+  return speed >= 16 ? 4 : speed >= 4 ? 3 : 2;
+}
+
+/** The `n` frames after `f` (none if `f` is undefined). */
+export function framesAfter(frames: number[], f: number | undefined, n: number): number[] {
+  if (f === undefined) return [];
+  const i = frames.indexOf(f);
+  return i < 0 ? [] : frames.slice(i + 1, i + 1 + n);
 }
 
 export function gibsLayer(p: GibsProduct): LayerDef {
@@ -106,21 +110,33 @@ export function gibsLayer(p: GibsProduct): LayerDef {
 }
 
 class GibsInstance implements LayerInstance {
-  private east?: ImageryLayer;
-  private west?: ImageryLayer;
+  private east: FrameStack;
+  private west: FrameStack;
   private eastFrames: number[] = [];
   private westFrames: number[] = [];
   private loadedFor = '';
   private lastFetch = 0;
   private abort?: AbortController;
-  private visible = true;
-  private opacity = 0.9;
   private t?: TimeState;
+  private unsub: () => void;
 
   constructor(
     private ctx: LayerContext,
     private p: GibsProduct,
-  ) {}
+  ) {
+    this.east = new FrameStack(ctx, ctx.z, (t) => frameProvider(p.east, p.level, t));
+    // GOES-West draws above GOES-East, with everything east of 106°W cut out.
+    this.west = new FrameStack(
+      ctx,
+      ctx.z + 0.5,
+      (t) => frameProvider(p.west, p.level, t),
+      WEST_CUTOUT,
+    );
+    // A frame held back while playing is shown as soon as playback pauses.
+    this.unsub = useClock.subscribe((c, prev) => {
+      if (c.playing !== prev.playing) this.showFrame();
+    });
+  }
 
   update(t: TimeState) {
     this.t = t;
@@ -153,10 +169,8 @@ class GibsInstance implements LayerInstance {
         fetchFrames(this.p.west, this.p.level, t.range, ac.signal),
       ]);
       if (ac.signal.aborted) return;
-      const changed = e.join() !== this.eastFrames.join() || w.join() !== this.westFrames.join();
       this.eastFrames = e;
       this.westFrames = w;
-      if (changed) this.rebuild();
       this.showFrame();
     } catch (err) {
       if (ac.signal.aborted) return;
@@ -169,74 +183,54 @@ class GibsInstance implements LayerInstance {
     return this.t?.mode === 'live' ? LIVE_LAST_HOLD : HOLD;
   }
 
-  private rebuild() {
-    const { viewer, z } = this.ctx;
-    const hold = this.lastHold();
-    removeImagery(viewer, this.east);
-    removeImagery(viewer, this.west);
-    this.east = this.eastFrames.length
-      ? addImagery(
-          viewer,
-          makeLayer(this.p.east, this.p.level, this.eastFrames, hold, viewer.clock),
-          z,
-        )
-      : undefined;
-    this.west = this.westFrames.length
-      ? addImagery(
-          viewer,
-          makeLayer(this.p.west, this.p.level, this.westFrames, hold, viewer.clock, WEST_CUTOUT),
-          z + 0.5,
-        )
-      : undefined;
-    this.applyStyle();
-  }
-
   private showFrame() {
     const t = this.t;
     if (!t) return;
+    const { playing, speed } = useClock.getState();
+    const n = aheadCount(playing, speed);
     const fe = frameAt(this.eastFrames, t.time, HOLD, this.lastHold());
     const fw = frameAt(this.westFrames, t.time, HOLD, this.lastHold());
-    if (this.east) this.east.show = this.visible && fe !== undefined;
-    if (this.west) this.west.show = this.visible && fw !== undefined;
+    this.east.set(fe, framesAfter(this.eastFrames, fe, n), playing);
+    this.west.set(fw, framesAfter(this.westFrames, fw, n), playing);
     if (!this.eastFrames.length && !this.westFrames.length) return;
-    const f = fe ?? fw;
-    this.ctx.report(
+    const f = this.east.shown ?? this.west.shown;
+    const msg =
       f === undefined
+        ? undefined
+        : `frame ${hhmmZ(f)}${t.time - f > 15 * MINUTE ? ` · ${Math.round((t.time - f) / MINUTE)} min old` : ''}`;
+    if (msg === this.lastMsg) return;
+    this.lastMsg = msg;
+    this.ctx.report(
+      msg === undefined
         ? { state: 'unavailable', message: 'No frame yet for this time (~30 min latency)' }
-        : {
-            state: 'ready',
-            message: `frame ${hhmmZ(f)}${t.time - f > 15 * MINUTE ? ` · ${Math.round((t.time - f) / MINUTE)} min old` : ''}`,
-          },
+        : { state: 'ready', message: msg },
     );
-    this.ctx.requestRender();
   }
 
-  private applyStyle() {
-    for (const l of [this.east, this.west]) if (l) l.alpha = this.opacity;
-    this.showFrame();
-  }
+  private lastMsg: string | undefined = '';
 
   setVisible(v: boolean) {
-    this.visible = v;
-    this.showFrame();
+    this.east.setVisible(v);
+    this.west.setVisible(v);
   }
 
   setOpacity(o: number) {
-    this.opacity = o;
-    this.applyStyle();
+    this.east.setOpacity(o);
+    this.west.setOpacity(o);
   }
 
   private clear() {
-    removeImagery(this.ctx.viewer, this.east);
-    removeImagery(this.ctx.viewer, this.west);
-    this.east = this.west = undefined;
+    this.east.set(undefined, [], false);
+    this.west.set(undefined, [], false);
     this.eastFrames = this.westFrames = [];
     this.loadedFor = '';
   }
 
   destroy() {
+    this.unsub();
     this.abort?.abort();
-    this.clear();
+    this.east.destroy();
+    this.west.destroy();
   }
 }
 
