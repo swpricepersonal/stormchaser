@@ -23,6 +23,7 @@ from . import celltrack
 from .events import build_events, event_index
 from .http import client
 from .publish import Publisher
+from .sources.cameras import fetch_virginia
 from .sources.cells import fetch_cells
 from .sources.lightning import (
     FlashIndex,
@@ -217,6 +218,17 @@ def run(valid_time: datetime) -> dict:
             lambda o: f"{len(o)} cell observations",
             [],
         )
+        # Highway cameras only matter now (webcams show the current view), so live runs only.
+        va_cameras = (
+            h.run(
+                "cameras_va",
+                lambda: fetch_virginia(http),
+                lambda c: f"{len(c)} Virginia highway cameras",
+                [],
+            )
+            if live
+            else []
+        )
 
     tracker_note = {"note": ""}
 
@@ -361,6 +373,12 @@ def run(valid_time: datetime) -> dict:
         size += pub.put_json("live/lightning.json", lightning_payload)
         size += pub.put_json("live/swaths.json", swaths_payload)
         size += pub.put_json("live/state.json", new_state, cache_seconds=0)
+        if va_cameras:
+            size += pub.put_json(
+                "cameras/va.json",
+                {"updated": iso(valid_time), "cameras": va_cameras},
+                cache_seconds=600,
+            )
     status = {
         "ok": all(s["ok"] for s in h.sources),
         "run_started": iso(started),

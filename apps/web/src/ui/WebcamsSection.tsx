@@ -15,6 +15,7 @@ export const SOURCE_SITE: Record<Webcam['source'], string> = {
   TxDOT: 'TxDOT',
   KDOT: 'KanDrive',
   'KC Scout': 'KanDrive',
+  VDOT: '511 Virginia',
 };
 
 /** Credits for the cameras shown: Windy's (required by its terms) and the state DOTs'. */

@@ -15,7 +15,7 @@ export interface Webcam {
   page: string;
   player: string | null;
   /** Who runs the camera: Windy or a state DOT (credit shown with the image). */
-  source: 'Windy' | 'TxDOT' | 'KDOT' | 'KC Scout';
+  source: 'Windy' | 'TxDOT' | 'KDOT' | 'KC Scout' | 'VDOT';
 }
 
 export interface WebcamsResponse {

@@ -162,3 +162,41 @@ describe('state DOT cameras', () => {
     expect(none.status).toBe(404);
   });
 });
+
+describe('Virginia cameras', () => {
+  it('reads the list the ingest publishes, and only when the circle is in Virginia', async () => {
+    const { parseVirginia } = await import('../src/dotcams');
+    const file = {
+      cameras: [
+        [
+          '3958',
+          'University Drive and Sager Avenue',
+          38.84519,
+          -77.3055,
+          'https://snapshot.vdotcameras.com/a.png',
+        ],
+        ['bad', 'x', 'nope', -77, 'https://snapshot.vdotcameras.com/b.png'],
+      ],
+    };
+    expect(parseVirginia(file).map((c) => [c.id, c.source])).toEqual([['va:3958', 'VDOT']]);
+    let reads = 0;
+    const data = {
+      get: async () => {
+        reads++;
+        return { json: async () => file };
+      },
+    } as unknown as R2Bucket;
+    const near = await dotCamerasNear(38.85, -77.3, 20, ctx, fetch, null, data);
+    expect(near.map((c) => c.id)).toEqual(['va:3958']);
+    await dotCamerasNear(
+      32.1,
+      -94.3,
+      20,
+      ctx,
+      (async () => Response.json({})) as typeof fetch,
+      null,
+      data,
+    );
+    expect(reads).toBe(1);
+  });
+});

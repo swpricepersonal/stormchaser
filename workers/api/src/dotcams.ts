@@ -6,7 +6,10 @@
  * - Kansas: KanDrive's map data (kandrive.gov). Each camera has a plain JPEG link, hosted by
  *   KDOT or by KC Scout (Kansas City, run by Missouri DOT).
  *
- * Neither feed is documented, so every failure here is swallowed: Windy still works.
+ * - Virginia: 511 Virginia's camera layer. It is too big to parse here (a free Worker gets
+ *   ~10 ms of CPU), so the ingest pipeline publishes a trimmed copy to R2 as cameras/va.json.
+ *
+ * None of these feeds is documented, so every failure here is swallowed: Windy still works.
  */
 import type { Webcam } from './webcams';
 
@@ -16,7 +19,7 @@ const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {}
 const UA = 'stormchaser (free storm-tracking web app)';
 
 /** Where a DOT camera came from, shown as its credit. */
-export type DotSource = 'TxDOT' | 'KDOT' | 'KC Scout';
+export type DotSource = 'TxDOT' | 'KDOT' | 'KC Scout' | 'VDOT';
 
 export interface DotCamera {
   id: string;
@@ -132,6 +135,34 @@ export function parseKansas(raw: unknown): DotCamera[] {
   return out;
 }
 
+// ------------------------------------------------------------------------- Virginia
+
+export const VA_BOX: [number, number, number, number] = [-83.7, 36.5, -75.2, 39.5];
+
+/** Reads cameras/va.json as written by ingest (sources/cameras.py). */
+export function parseVirginia(raw: unknown): DotCamera[] {
+  const rows = obj(raw).cameras;
+  if (!Array.isArray(rows)) return [];
+  const out: DotCamera[] = [];
+  for (const r of rows) {
+    if (!Array.isArray(r) || r.length < 5) continue;
+    const [id, title, lat, lon, image] = r as [unknown, unknown, unknown, unknown, unknown];
+    if (typeof id !== 'string' || typeof image !== 'string' || !image.startsWith('https://'))
+      continue;
+    if (typeof lat !== 'number' || typeof lon !== 'number') continue;
+    out.push({
+      id: `va:${id}`,
+      title: typeof title === 'string' && title ? title : 'Highway camera',
+      lat,
+      lon,
+      source: 'VDOT',
+      image,
+      page: 'https://511.vdot.virginia.gov/',
+    });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------- shared
 
 const overlaps = (
@@ -186,8 +217,23 @@ export async function dotCamerasNear(
   ctx: ExecutionContext,
   fetcher: Fetcher = fetch,
   cache: Cache | null = typeof caches === 'undefined' ? null : caches.default,
+  data?: R2Bucket,
 ): Promise<DotCamera[]> {
   const jobs: Promise<DotCamera[]>[] = [];
+  if (data && overlaps(VA_BOX, lat, lon, radiusKm)) {
+    jobs.push(
+      cachedList(
+        'va',
+        600,
+        async () => {
+          const o = await data.get('cameras/va.json');
+          return o ? parseVirginia(await o.json()) : [];
+        },
+        cache,
+        ctx,
+      ),
+    );
+  }
   for (const [d, box] of Object.entries(TX_DISTRICTS)) {
     if (!overlaps(box, lat, lon, radiusKm)) continue;
     jobs.push(
@@ -230,6 +276,13 @@ export async function dotCamerasNear(
   return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
 }
 
+const PLACE: Record<DotSource, string> = {
+  TxDOT: 'Texas',
+  KDOT: 'Kansas',
+  'KC Scout': 'Kansas City',
+  VDOT: 'Virginia',
+};
+
 /** Turn a DOT camera into the app's webcam shape. */
 export function dotToWebcam(c: DotCamera, km: number, origin: string): Webcam {
   // Kansas links are plain files: a tag that changes every 5 minutes keeps browsers from
@@ -242,7 +295,7 @@ export function dotToWebcam(c: DotCamera, km: number, origin: string): Webcam {
     title: c.title,
     lat: c.lat,
     lon: c.lon,
-    place: c.source === 'TxDOT' ? 'Texas highway camera' : 'Kansas highway camera',
+    place: `${PLACE[c.source]} highway camera`,
     km,
     updated: null,
     thumb: image,

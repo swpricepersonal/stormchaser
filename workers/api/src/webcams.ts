@@ -28,7 +28,7 @@ export interface Webcam {
   /** Embeddable 24-hour timelapse player. */
   player: string | null;
   /** Who runs the camera, shown as its credit: Windy or a state DOT (see dotcams.ts). */
-  source: 'Windy' | 'TxDOT' | 'KDOT' | 'KC Scout';
+  source: 'Windy' | 'TxDOT' | 'KDOT' | 'KC Scout' | 'VDOT';
 }
 
 export interface WebcamsResponse {
@@ -148,7 +148,7 @@ async function fetchWindy(
 
 export async function handleWebcams(
   request: Request,
-  env: { WINDY_API_KEY?: string },
+  env: { WINDY_API_KEY?: string; DATA?: R2Bucket },
   ctx: ExecutionContext,
   fetcher: typeof fetch = fetch,
   cache: Cache | null = typeof caches === 'undefined' ? null : caches.default,
@@ -165,7 +165,7 @@ export async function handleWebcams(
   // Windy and the state DOT feeds in parallel; either may fail on its own.
   const [windy, dot] = await Promise.all([
     fetchWindy(q, env.WINDY_API_KEY, fetcher),
-    dotCamerasNear(q.lat, q.lon, q.radius, ctx, fetcher, cache),
+    dotCamerasNear(q.lat, q.lon, q.radius, ctx, fetcher, cache, env.DATA),
   ]);
   const origin = new URL(request.url).origin;
   const dotCams = dot
