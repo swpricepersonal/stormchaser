@@ -48,6 +48,9 @@ LIGHTNING_WINDOW = timedelta(minutes=10)
 # A run's state seeds the next one if it is at most this much older (replay backfills).
 STATE_MAX_AGE = timedelta(minutes=30)
 INDEX_MAX_RUNS = 24 * 60  # one per minute at most
+# A live run fails (exit 1, so GitHub emails) only once a source has failed this many runs in
+# a row: upstreams (api.weather.gov at 00Z/12Z, late MRMS files) blip for a run now and then.
+FAIL_AFTER_RUNS = 3
 
 
 def run_keys(valid_time: datetime) -> tuple[str, str, str]:
@@ -166,6 +169,26 @@ class _Health:
         return out
 
 
+def failure_streaks(previous: dict | None, sources: list[dict]) -> dict[str, int]:
+    """Consecutive failed runs per source, carried over from the previous status.json."""
+    previous = previous or {}
+    return {s["source"]: 0 if s["ok"] else previous.get(s["source"], 0) + 1 for s in sources}
+
+
+def still_valid(warnings: list[dict], valid_time: datetime) -> list[dict]:
+    """Warnings that have not expired by valid_time (no expiry: kept)."""
+    return [
+        w for w in warnings if not w.get("expires") or parse_valid_time(w["expires"]) > valid_time
+    ]
+
+
+def exit_code(status: dict) -> int:
+    streaks = status.get("failure_streaks")
+    if streaks is None:  # replay / manual runs: any failed source fails the run
+        return 0 if status["ok"] else 1
+    return 1 if any(n >= FAIL_AFTER_RUNS for n in streaks.values()) else 0
+
+
 def load_featured() -> list[dict]:
     try:
         return json.loads(FEATURED.read_text()).get("events", [])
@@ -179,6 +202,7 @@ def run(valid_time: datetime) -> dict:
     valid_time = valid_time.replace(second=0, microsecond=0)
     live = is_live(valid_time)
     state = previous_state(pub, valid_time, live)
+    previous_streaks = (pub.get_json("status.json") or {}).get("failure_streaks") if live else None
     h = _Health(started)
 
     with client() as http:
@@ -229,6 +253,16 @@ def run(valid_time: datetime) -> dict:
             if live
             else []
         )
+
+    warnings_health = next(x for x in h.sources if x["source"] == "warnings")
+    if live and not warnings_health["ok"]:
+        # A blip at api.weather.gov must not wipe every warning (and the events built on them)
+        # off the live map: keep the last run's warnings that have not expired yet.
+        kept = still_valid(
+            (pub.get_json("live/warnings.json") or {}).get("warnings", []), valid_time
+        )
+        warnings = kept
+        warnings_health["message"] += f"; kept {len(kept)} warnings from the previous run"
 
     tracker_note = {"note": ""}
 
@@ -341,6 +375,8 @@ def run(valid_time: datetime) -> dict:
             "target": pub.target,
             "skipped": "radar cells unavailable; previous output kept",
         }
+        if live:
+            status["failure_streaks"] = failure_streaks(previous_streaks, h.sources)
         if is_scheduled_run():
             interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
             status["cron"] = record_drift(pub, started, interval)
@@ -390,6 +426,8 @@ def run(valid_time: datetime) -> dict:
         "bytes_published": size,
         "target": pub.target,
     }
+    if live:
+        status["failure_streaks"] = failure_streaks(previous_streaks, h.sources)
     if is_scheduled_run():
         interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
         status["cron"] = record_drift(pub, started, interval)
@@ -438,7 +476,7 @@ def main(argv: list[str] | None = None) -> int:
 
     status = run(parse_valid_time(args.valid_time))
     _print(status)
-    return 0 if status["ok"] else 1
+    return exit_code(status)
 
 
 if __name__ == "__main__":
