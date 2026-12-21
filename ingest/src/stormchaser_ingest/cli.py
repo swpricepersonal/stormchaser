@@ -73,6 +73,16 @@ def add_to_index(index: dict | None, valid_time: datetime, events: list[dict]) -
     return {"runs": runs[-INDEX_MAX_RUNS:]}
 
 
+def state_when_skipped(state: dict, mrms_state: dict | None, flash_grid: Any) -> dict:
+    """State to save when a run is skipped for lack of radar cells.
+
+    The storm list stays as it was, but the MRMS tracker and the lightning grid keep moving:
+    otherwise a radar-cell outage longer than ``celltrack.RESTART_AFTER`` restarts tracking
+    every run, and every storm comes back with a new id and a short history.
+    """
+    return {**state, "mrms": mrms_state, "lightning": flash_grid}
+
+
 def previous_state(pub: Publisher, valid_time: datetime, live: bool) -> dict:
     if live:
         return pub.get_json("live/state.json") or {}
@@ -381,6 +391,11 @@ def run(valid_time: datetime) -> dict:
             interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
             status["cron"] = record_drift(pub, started, interval)
         if live:
+            pub.put_json(
+                "live/state.json",
+                state_when_skipped(state, mrms_state, flash_grid),
+                cache_seconds=0,
+            )
             pub.put_json("status.json", status, cache_seconds=30)
         return status
     size = pub.put_json(events_key, events_payload, cache_seconds=86400)
