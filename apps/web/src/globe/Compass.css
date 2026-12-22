@@ -1,0 +1,52 @@
+.compass {
+  position: absolute;
+  z-index: 9;
+  /* Tablet: beside the left rail, above the time bar. */
+  bottom: 90px;
+  left: 292px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+.compass.locked {
+  border-color: var(--accent);
+}
+.compass svg {
+  width: 20px;
+  height: 20px;
+}
+.needle-n {
+  fill: var(--hz-tornado);
+}
+.needle-s {
+  fill: var(--text-dim);
+}
+.compass-n {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Phone: within thumb reach above the time bar, riding up with the half-open sheet. */
+@media (max-width: 720px) {
+  .compass {
+    left: auto;
+    right: 12px;
+    bottom: 122px;
+    transition: bottom var(--dur) var(--ease);
+  }
+  .app.sheet-half .compass {
+    bottom: calc(0.55 * (var(--app-h) - 64px) + 70px);
+  }
+  .app.sheet-full .compass {
+    display: none;
+  }
+}

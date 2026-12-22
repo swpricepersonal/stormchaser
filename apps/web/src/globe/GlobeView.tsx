@@ -27,6 +27,8 @@ import { clusterTooltip } from './clusterTooltip';
 import { isClusterPick } from '../layers/vector/clusters';
 import { baseImagery, nightLights } from './imagery';
 import { attachQuality } from '../perf/applyQuality';
+import { Compass } from './Compass';
+import { attachNorthLock } from './northLock';
 import './GlobeView.css';
 
 const ionToken = import.meta.env.VITE_CESIUM_ION_TOKEN;
@@ -119,6 +121,7 @@ export function GlobeView() {
     const manager = new LayerManager(viewer, LAYERS);
     const detachStorms = attachStormInteraction(viewer);
     const detachTour = attachTourCamera(viewer);
+    const detachNorth = attachNorthLock(viewer);
 
     // Hover: collect tooltips of everything under the cursor (stacked warnings, watches…).
     const handler = new ScreenSpaceEventHandler(scene.canvas);
@@ -176,6 +179,7 @@ export function GlobeView() {
     return () => {
       unsubCase();
       detachQuality();
+      detachNorth();
       detachTour();
       detachStorms();
       handler.destroy();
@@ -188,7 +192,7 @@ export function GlobeView() {
   return (
     <>
       <div ref={containerRef} className="globe" data-testid="globe" />
-      {failed && <GlobeFailed />}
+      {failed ? <GlobeFailed /> : <Compass />}
     </>
   );
 }
