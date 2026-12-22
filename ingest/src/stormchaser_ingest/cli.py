@@ -50,6 +50,7 @@ STATE_MAX_AGE = timedelta(minutes=30)
 INDEX_MAX_RUNS = 24 * 60  # one per minute at most
 # A live run fails (exit 1, so GitHub emails) only once a source has failed this many runs in
 # a row: upstreams (api.weather.gov at 00Z/12Z, late MRMS files) blip for a run now and then.
+# Failed writes of optional files count the same way (see _Writes).
 FAIL_AFTER_RUNS = 3
 
 
@@ -179,6 +180,42 @@ class _Health:
         return out
 
 
+class _Writes:
+    """Publishes files so that one failed write does not stop the ones after it.
+
+    A failure is recorded as a failed source (``save_...``) in status.json. Optional files
+    follow the ``FAIL_AFTER_RUNS`` rule like any source; a failed ``required`` write fails the
+    run at once, but only after the rest (the state and status above all) has been tried.
+    """
+
+    def __init__(self, health: _Health) -> None:
+        self.health = health
+        self.size = 0
+        self.required_failed = False
+
+    def run(self, name: str, *steps: Callable[[], int], required: bool = False) -> bool:
+        """Do the steps in order, stopping at the first that fails."""
+        try:
+            for step in steps:
+                self.size += step()
+            return True
+        except Exception as e:
+            message = f"{type(e).__name__}: {e}"
+            # status.json is public, and connection errors quote the R2 endpoint.
+            if account := os.environ.get("R2_ACCOUNT_ID"):
+                message = message.replace(account, "***")
+            self.health.sources.append(
+                {
+                    "source": name,
+                    "ok": False,
+                    "checked_at": iso(self.health.started),
+                    "message": message[:300],
+                }
+            )
+            self.required_failed = self.required_failed or required
+            return False
+
+
 def failure_streaks(previous: dict | None, sources: list[dict]) -> dict[str, int]:
     """Consecutive failed runs per source, carried over from the previous status.json."""
     previous = previous or {}
@@ -193,6 +230,8 @@ def still_valid(warnings: list[dict], valid_time: datetime) -> list[dict]:
 
 
 def exit_code(status: dict) -> int:
+    if status.get("required_write_failed"):
+        return 1
     streaks = status.get("failure_streaks")
     if streaks is None:  # replay / manual runs: any failed source fails the run
         return 0 if status["ok"] else 1
@@ -214,6 +253,21 @@ def run(valid_time: datetime) -> dict:
     state = previous_state(pub, valid_time, live)
     previous_streaks = (pub.get_json("status.json") or {}).get("failure_streaks") if live else None
     h = _Health(started)
+    w = _Writes(h)
+
+    def log_drift() -> dict:
+        """The status.json entry for a scheduled run's start delay (empty if not scheduled)."""
+        if not is_scheduled_run():
+            return {}
+        interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
+        entry: dict = {}
+
+        def save() -> int:
+            entry["cron"] = record_drift(pub, started, interval)
+            return 0
+
+        w.run("save_cron_log", save)
+        return entry
 
     with client() as http:
         warnings = h.run(
@@ -373,6 +427,14 @@ def run(valid_time: datetime) -> dict:
     if not cells_ok:
         # Without radar cells every storm would vanish (and lose its id next run). Keep the
         # last good output instead: replay shows the previous run, live keeps its last list.
+        if live:
+            skipped_state = state_when_skipped(state, mrms_state, flash_grid)
+            w.run(
+                "save_state",
+                lambda: pub.put_json("live/state.json", skipped_state, cache_seconds=0),
+                required=True,
+            )
+        cron = log_drift()
         status = {
             "ok": False,
             "run_started": iso(started),
@@ -384,52 +446,72 @@ def run(valid_time: datetime) -> dict:
             "bytes_published": 0,
             "target": pub.target,
             "skipped": "radar cells unavailable; previous output kept",
+            "required_write_failed": w.required_failed,
+            **cron,
         }
         if live:
             status["failure_streaks"] = failure_streaks(previous_streaks, h.sources)
-        if is_scheduled_run():
-            interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
-            status["cron"] = record_drift(pub, started, interval)
-        if live:
-            pub.put_json(
-                "live/state.json",
-                state_when_skipped(state, mrms_state, flash_grid),
-                cache_seconds=0,
-            )
             pub.put_json("status.json", status, cache_seconds=30)
         return status
-    size = pub.put_json(events_key, events_payload, cache_seconds=86400)
-    size += pub.put_json(state_key, new_state, cache_seconds=0)
+
     lightning_payload = {"valid_time": iso(valid_time), "bins": new_flashes}
-    size += pub.put_json(
-        events_key.replace(".json", ".lightning.json"), lightning_payload, cache_seconds=86400
-    )
-    for key, png in swath_images.items():
-        size += pub.put_bytes(key, png, "image/png", cache_seconds=86400)
-    for key, png in wind_images.items():
-        size += pub.put_bytes(key, png, "image/png", cache_seconds=86400)
-    if wind_meta:  # after the images, so a reader never sees metadata without its PNGs
-        size += pub.put_json(wind_keys(wind_hour)[1], wind_meta, cache_seconds=3600)
     swaths_payload = {"valid_time": iso(valid_time), "events": swath_index}
-    size += pub.put_json(
-        events_key.replace(".json", ".swaths.json"), swaths_payload, cache_seconds=86400
+    put = pub.put_json
+
+    def png_steps(images: dict[str, bytes]) -> list[Callable[[], int]]:
+        return [
+            lambda key=key, png=png: pub.put_bytes(key, png, "image/png", cache_seconds=86400)
+            for key, png in images.items()
+        ]
+
+    def save_index() -> int:
+        index = add_to_index(pub.get_json(index_key), valid_time, events)
+        return put(index_key, index, cache_seconds=60)
+
+    # What the next run and the map depend on goes first. The index comes last in its group, so
+    # it never lists a run whose files are missing.
+    w.run(
+        "save_run",
+        lambda: put(events_key, events_payload, cache_seconds=86400),
+        lambda: put(state_key, new_state, cache_seconds=0),
+        save_index,
+        required=True,
     )
-    index = add_to_index(pub.get_json(index_key), valid_time, events)
-    size += pub.put_json(index_key, index, cache_seconds=60)
     if live:
-        size += pub.put_json(
-            "live/warnings.json", {"valid_time": iso(valid_time), "warnings": warnings}
+        live_warnings = {"valid_time": iso(valid_time), "warnings": warnings}
+        w.run("save_warnings", lambda: put("live/warnings.json", live_warnings), required=True)
+        w.run("save_events", lambda: put("live/events.json", events_payload), required=True)
+        w.run(
+            "save_state",
+            lambda: put("live/state.json", new_state, cache_seconds=0),
+            required=True,
         )
-        size += pub.put_json("live/events.json", events_payload)
-        size += pub.put_json("live/lightning.json", lightning_payload)
-        size += pub.put_json("live/swaths.json", swaths_payload)
-        size += pub.put_json("live/state.json", new_state, cache_seconds=0)
-        if va_cameras:
-            size += pub.put_json(
-                "cameras/va.json",
-                {"updated": iso(valid_time), "cameras": va_cameras},
-                cache_seconds=600,
-            )
+
+    # Extras: the storms are fine without them.
+    lightning_key = events_key.replace(".json", ".lightning.json")
+    w.run(
+        "save_lightning_archive",
+        lambda: put(lightning_key, lightning_payload, cache_seconds=86400),
+    )
+    if live:
+        w.run("save_lightning", lambda: put("live/lightning.json", lightning_payload))
+    # Images before the JSON that points at them, so a reader never sees it without its PNGs.
+    swath_steps = png_steps(swath_images)
+    swaths_key = events_key.replace(".json", ".swaths.json")
+    swath_steps.append(lambda: put(swaths_key, swaths_payload, cache_seconds=86400))
+    if live:
+        swath_steps.append(lambda: put("live/swaths.json", swaths_payload))
+    w.run("save_swaths", *swath_steps)
+    if wind_meta:
+        w.run(
+            "save_wind",
+            *png_steps(wind_images),
+            lambda: put(wind_keys(wind_hour)[1], wind_meta, cache_seconds=3600),
+        )
+    if va_cameras:
+        cameras = {"updated": iso(valid_time), "cameras": va_cameras}
+        w.run("save_cameras", lambda: put("cameras/va.json", cameras, cache_seconds=600))
+    cron = log_drift()
     status = {
         "ok": all(s["ok"] for s in h.sources),
         "run_started": iso(started),
@@ -438,15 +520,13 @@ def run(valid_time: datetime) -> dict:
         "sources": h.sources,
         "counts": {"cells": len(cells), "events": len(events)},
         "timings_ms": h.timings,
-        "bytes_published": size,
+        "bytes_published": w.size,
         "target": pub.target,
+        "required_write_failed": w.required_failed,
+        **cron,
     }
     if live:
         status["failure_streaks"] = failure_streaks(previous_streaks, h.sources)
-    if is_scheduled_run():
-        interval = int(os.environ.get("INGEST_CRON_INTERVAL_MIN", "10"))
-        status["cron"] = record_drift(pub, started, interval)
-    if live:
         pub.put_json("status.json", status, cache_seconds=30)
     return status
 

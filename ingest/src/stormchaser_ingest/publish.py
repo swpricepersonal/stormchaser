@@ -6,6 +6,10 @@ import os
 from pathlib import Path
 from typing import Any
 
+# R2 sometimes answers InternalError for a while. Tries per request, with exponential backoff
+# and jitter (~15 s of waiting on average, ~30 s at most, before giving up).
+R2_ATTEMPTS = 6
+
 LOCAL_OUT = Path(__file__).resolve().parents[2] / ".out"
 
 
@@ -18,6 +22,7 @@ class Publisher:
         self.s3 = None
         if account and key and secret:
             import boto3  # imported lazily: not needed for local runs
+            from botocore.config import Config
 
             self.s3 = boto3.client(
                 "s3",
@@ -25,6 +30,7 @@ class Publisher:
                 aws_access_key_id=key,
                 aws_secret_access_key=secret,
                 region_name="auto",
+                config=Config(retries={"mode": "standard", "total_max_attempts": R2_ATTEMPTS}),
             )
 
     @property
