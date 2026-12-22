@@ -1,5 +1,6 @@
 import { useEvents } from '../storms/eventsStore';
 import { pct } from '../storms/format';
+import { MinorTag } from '../ui/MinorTag';
 import { captionFor } from './caption';
 import { DWELL_MS, useTour } from './tourStore';
 import './TourCaption.css';
@@ -19,6 +20,7 @@ export function TourCaption() {
           {index + 1}/{ids.length}
         </span>
         <span className={`tc-status ${ev.status}`}>{ev.status}</span>
+        {ev.minor && <MinorTag />}
         <span className="tc-score" title="Score (0–100)">
           {pct(ev.score)}
         </span>

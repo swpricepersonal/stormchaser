@@ -212,6 +212,10 @@ class StormEvent(BaseModel):
     score_breakdown: ScoreBreakdown | None = None
     featured: bool | None = None
     curator_note: str | None = None
+    minor: bool | None = Field(
+        None,
+        description='Below the usual minimum score: listed only because few storms reach it',
+    )
     cells: list[Cell] | None = None
     sources: list[Source] | None = None
     states: list[str] | None = Field(

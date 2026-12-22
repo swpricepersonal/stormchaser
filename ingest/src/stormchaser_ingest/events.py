@@ -25,6 +25,9 @@ ATTACH_TIME = timedelta(minutes=45)
 ACTIVE_WITHIN = timedelta(minutes=20)
 DECAYING_WITHIN = timedelta(minutes=90)
 MIN_SCORE = 0.08
+# On quiet days, fill the list up to this many with the best active storms below MIN_SCORE,
+# marked "minor".
+MIN_LISTED = 3
 
 WEIGHTS = {
     "warnings": 0.27,
@@ -308,15 +311,15 @@ def build_events(
 
     ``previous_ids`` maps cell id -> event id from the last run, so an event keeps its id
     while its cells live on. ``featured`` entries: ``{event_id, pin, note, rename}``.
+    When fewer than ``MIN_LISTED`` groups reach ``MIN_SCORE``, the best active ones below it
+    fill the list, with ``minor`` set.
     """
     previous_ids = previous_ids or {}
     featured_by_id = {f["event_id"]: f for f in featured or []}
     sig = [c for c in cells if significant(c)]
-    events = []
-    used: set[str] = set()
+    listed, below = [], []
     for group in cluster(sig):
         group.sort(key=lambda c: c["start"])
-        pts = [(p["lat"], p["lon"]) for c in group for p in c["track"]]
         start = min(_t(c["start"]) for c in group)
         end = max(_t(c["end"]) for c in group)
 
@@ -339,9 +342,19 @@ def build_events(
 
         breakdown = score(group, ev_warnings, ev_reports)
         s = total(breakdown)
-        if s < MIN_SCORE:
-            continue
+        candidate = (group, start, end, ev_warnings, ev_reports, breakdown, s)
+        if s >= MIN_SCORE:
+            listed.append(candidate)
+        elif _status(end, valid_time) == "active":
+            below.append(candidate)
+    below.sort(key=lambda c: c[-1], reverse=True)
+    # Minor storms come last, so they never take over a listed storm's id.
+    listed += below[: max(0, MIN_LISTED - len(listed))]
 
+    events = []
+    used: set[str] = set()
+    for group, start, end, ev_warnings, ev_reports, breakdown, s in listed:
+        pts = [(p["lat"], p["lon"]) for c in group for p in c["track"]]
         # Stable id: reuse a member cell's previous event id, else derive one from the first cell.
         eid = (
             next(
@@ -441,6 +454,8 @@ def build_events(
             "alerts": alert_summaries(ev_warnings),
             "cells": ev_cells,
         }
+        if s < MIN_SCORE:
+            event["minor"] = True
         f = featured_by_id.get(eid)
         if f:
             event["featured"] = bool(f.get("pin", True))

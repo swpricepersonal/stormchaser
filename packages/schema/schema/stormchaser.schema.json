@@ -250,6 +250,10 @@
         "curator_note": {
           "type": "string"
         },
+        "minor": {
+          "type": "boolean",
+          "description": "Below the usual minimum score: listed only because few storms reach it"
+        },
         "cells": {
           "type": "array",
           "items": {

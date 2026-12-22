@@ -73,6 +73,10 @@ export interface StormEvent {
   score_breakdown?: ScoreBreakdown;
   featured?: boolean;
   curator_note?: string;
+  /**
+   * Below the usual minimum score: listed only because few storms reach it
+   */
+  minor?: boolean;
   cells?: Cell[];
   sources?: Source[];
   /**
