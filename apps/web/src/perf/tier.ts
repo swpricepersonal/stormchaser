@@ -14,7 +14,7 @@ export interface Budget {
   radarPoints: number;
   /** Extra satellite frames preloaded while playing (on top of the paused 1). */
   satAhead: number;
-  /** Cesium render resolution: 'css' = CSS pixels, 'device' = full devicePixelRatio (max 2). */
+  /** Cesium render resolution: 'css' = CSS pixels, 'device' = devicePixelRatio (see renderScale). */
   resolution: 'css' | 'device';
   /** Cesium resolutionScale on top of that. */
   resolutionScale: number;
@@ -53,6 +53,19 @@ export const BUDGETS: Record<Tier, Budget> = {
     effects: true,
   },
 };
+
+/** Full device resolution is capped at 2x: 3x phones would more than double the fragment work. */
+const MAX_PIXEL_RATIO = 2;
+
+/**
+ * Canvas pixels per CSS pixel. Phones and tablets get device resolution on medium too: their
+ * dense screens make map text drawn at CSS resolution look blurred, and the canvas is small.
+ */
+export function renderScale(tier: Tier, coarse: boolean, dpr: number): number {
+  const b = BUDGETS[tier];
+  const sharp = b.resolution === 'device' || (tier === 'medium' && coarse);
+  return b.resolutionScale * (sharp ? Math.min(dpr, MAX_PIXEL_RATIO) : 1);
+}
 
 export interface DeviceInfo {
   coarse: boolean;

@@ -1,17 +1,15 @@
 import type { Viewer } from 'cesium';
-import { BUDGETS, useQuality, type Tier } from './tier';
+import { BUDGETS, deviceInfo, renderScale, useQuality, type Tier } from './tier';
 
 /** Apply a tier's renderer settings to the viewer; returns an unsubscribe for tier changes. */
 export function attachQuality(viewer: Viewer): () => void {
   const apply = (tier: Tier) => {
     const b = BUDGETS[tier];
     const { scene } = viewer;
-    viewer.useBrowserRecommendedResolution = b.resolution === 'css';
-    // Full device resolution is capped at 2x: 3x phones would triple the fragment work.
-    viewer.resolutionScale =
-      b.resolution === 'device' && devicePixelRatio > 2
-        ? (b.resolutionScale * 2) / devicePixelRatio
-        : b.resolutionScale;
+    const scale = renderScale(tier, deviceInfo().coarse, devicePixelRatio);
+    // Above CSS resolution, resolutionScale counts from device pixels instead.
+    viewer.useBrowserRecommendedResolution = scale <= 1;
+    viewer.resolutionScale = scale <= 1 ? scale : scale / devicePixelRatio;
     scene.globe.maximumScreenSpaceError = b.screenSpaceError;
     scene.globe.showGroundAtmosphere = b.effects;
     scene.postProcessStages.fxaa.enabled = b.effects;

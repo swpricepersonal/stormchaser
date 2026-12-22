@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tierFor, type DeviceInfo } from './tier';
+import { renderScale, tierFor, type DeviceInfo } from './tier';
 
 const desktop: DeviceInfo = {
   coarse: false,
@@ -27,5 +27,20 @@ describe('tierFor', () => {
     expect(tierFor({ ...desktop, memoryGb: 4 })).toBe('medium');
     expect(tierFor({ ...desktop, cores: 4 })).toBe('medium');
     expect(tierFor({ ...desktop, memoryGb: undefined })).toBe('high');
+  });
+});
+
+describe('renderScale', () => {
+  it('draws phones sharp on medium, up to 2x', () => {
+    expect(renderScale('medium', true, 3)).toBe(2);
+    expect(renderScale('medium', true, 1.5)).toBe(1.5);
+  });
+  it('keeps medium laptops at CSS resolution, and low below it', () => {
+    expect(renderScale('medium', false, 2)).toBe(1);
+    expect(renderScale('low', true, 3)).toBe(0.8);
+  });
+  it('gives high device resolution, up to 2x', () => {
+    expect(renderScale('high', false, 1)).toBe(1);
+    expect(renderScale('high', false, 3)).toBe(2);
   });
 });
