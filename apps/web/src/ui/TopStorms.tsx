@@ -2,6 +2,7 @@ import { retryEvents, useEvents } from '../storms/eventsStore';
 import { pct } from '../storms/format';
 import { useClock } from '../time/clockStore';
 import { hhmmZ } from '../time/timeUtils';
+import { MinorTag } from './MinorTag';
 import { useUi } from './uiStore';
 
 export function TopStorms() {
@@ -58,7 +59,8 @@ export function TopStorms() {
                 </span>
                 <span className="storm-meta mono">
                   <span className={`st-dot ${e.status}`} aria-hidden />
-                  {e.stats?.cells ?? 0} cells
+                  {e.minor && <MinorTag />}
+                  {e.stats?.cells ?? 0} {e.stats?.cells === 1 ? 'cell' : 'cells'}
                   {e.stats?.tornado_warnings ? ` · ${e.stats.tornado_warnings} TOR` : ''}
                   {e.stats?.tornado_reports ? ` · ${e.stats.tornado_reports} tor rpt` : ''}
                 </span>

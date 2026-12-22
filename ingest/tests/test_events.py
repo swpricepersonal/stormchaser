@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from stormchaser_ingest.events import build_events, event_index, region_of
+from stormchaser_ingest.events import MIN_SCORE, build_events, event_index, region_of
 from stormchaser_ingest.models import StormEvent
 from stormchaser_ingest.tracking import track_cells
 
@@ -155,6 +155,41 @@ def test_later_storm_over_the_same_ground_is_a_new_event():
 
 def test_weak_storms_are_not_events():
     assert build_events([cell("Cw", 40.0, -90.0, dbz=48.0)], [], [], NOW) == []
+
+
+def faint(cid: str, lon: float, hail: float = 1.0, **kw) -> dict:
+    """Significant (hail) but scoring below MIN_SCORE."""
+    return cell(cid, 33.0, lon, hail=hail, **kw)
+
+
+def test_quiet_day_lists_the_best_active_storms_as_minor():
+    cells = [faint("Ca", -112, 1.0), faint("Cb", -106, 1.2), faint("Cc", -100, 1.1)]
+    events = build_events([*cells, faint("Cd", -94, 1.3)], [], [], NOW)
+    assert [e["cells"][0]["id"] for e in events] == ["Cd", "Cb", "Cc"]
+    for e in events:
+        assert e["minor"] is True and e["score"] < MIN_SCORE
+        StormEvent.model_validate(e)
+
+
+def test_minor_storms_only_fill_up_the_list():
+    major = [cell(f"C{i}", 40.0, -100.0 + 6 * i, tvs=6, meso=8, hail=2.5) for i in range(3)]
+    minor = [faint("Ca", -112), faint("Cb", -106)]
+    two = build_events(major[:2] + minor, [], [], NOW)
+    assert [bool(e.get("minor")) for e in two] == [False, False, True]
+    three = build_events(major + minor, [], [], NOW)
+    assert len(three) == 3 and not any("minor" in e for e in three)
+
+
+def test_minor_storms_must_be_active():
+    assert build_events([faint("Ca", -112)], [], [], NOW + timedelta(minutes=30)) == []
+
+
+def test_minor_storm_does_not_take_a_listed_storms_id():
+    """A storm splits: the strong part keeps the event id even if the faint part came first."""
+    cells = [faint("Ca", -112), cell("Cb", 40.0, -100.0, tvs=6, meso=8, hail=2.5)]
+    events = build_events(cells, [], [], NOW, previous_ids={"Ca": "E1", "Cb": "E1"})
+    assert [e["id"] for e in events][0] == "E1"
+    assert events[1]["minor"] and events[1]["id"] != "E1"
 
 
 def test_event_ids_and_featured_picks_carry_over():

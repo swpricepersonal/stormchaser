@@ -1,0 +1,7 @@
+.minor-tag {
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 10px;
+  color: var(--text-dim);
+}

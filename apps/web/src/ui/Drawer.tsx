@@ -10,6 +10,7 @@ import {
   THREAT_LABEL,
 } from '../storms/format';
 import type { Cell, StormEvent } from '../storms/types';
+import { MinorTag } from './MinorTag';
 import { hhmmZ } from '../time/timeUtils';
 import { ExpertPanel } from '../expert/ExpertSection';
 import { AlertsList } from './AlertsSection';
@@ -182,6 +183,7 @@ export function Drawer() {
                   : 'Top storms'
                 : 'No storm selected'}
         </span>
+        {event?.minor && <MinorTag />}
         {event && <span className="drawer-score mono">{pct(event.score)}</span>}
         <span className="drawer-toggle" aria-hidden>
           {open ? '›' : '‹'}
